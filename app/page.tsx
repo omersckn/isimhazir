@@ -63,7 +63,10 @@ import {
   FlameKindling,
   Trophy,
   Loader2,
-  Landmark
+  Landmark,
+  ShieldAlert,
+  Trash2,
+  Unlock,
 } from "lucide-react";
 
 const COLORS = {
@@ -125,29 +128,31 @@ const CATEGORIES = [
   { key: "Teknoloji", label: "Teknoloji", icon: Laptop, color: COLORS.accent, tint: "rgba(249,115,22,0.12)" },
 ];
 
-// 20 Detaylı Rozet Listesi
 const ALL_BADGES = [
-  { id: 1, title: "Hızlı Yanıt Veren", icon: Zap, gradient: "linear-gradient(135deg, #93C5FD, #2563EB)", desc: "Son 10 mesajlaşmada ortalama 10 dakika içinde dönüş yaparak açılır.", unlocked: true },
-  { id: 2, title: "Süper Çalışan", icon: Star, gradient: "linear-gradient(135deg, #FCD34D, #F97316)", desc: "Tamamlanan işlerde 4.8+ ortalama puan tutturunca açılır.", unlocked: true },
-  { id: 3, title: "Dakik Personel", icon: Clock, gradient: "linear-gradient(135deg, #6EE7B7, #10B981)", desc: "İşe başlama saatlerine %100 zamanında uyarak 5 görev tamamlama ile açılır.", unlocked: true },
-  { id: 4, title: "Seri İşçi", icon: Flame, gradient: "linear-gradient(135deg, #F87171, #DC2626)", desc: "Arka arkaya 3 gün boyunca farklı görevlerde çalışarak açılır.", unlocked: false },
-  { id: 5, title: "Esnek Güç", icon: Compass, gradient: "linear-gradient(135deg, #A78BFA, #7C3AED)", desc: "Hem gece vardiyası hem gündüz işlerinde başarıyla görev alarak açılır.", unlocked: false },
-  { id: 6, title: "Güvenilir Profil", icon: Shield, gradient: "linear-gradient(135deg, #34D399, #059669)", desc: "Kimlik doğrulama adımını başarıyla tamamlayınca otomatik açılır.", unlocked: true },
-  { id: 7, title: "Onaylı Esnaf Dostu", icon: Users, gradient: "linear-gradient(135deg, #60A5FA, #1D4ED8)", desc: "5 farklı işverenden olumlu referans alınca açılır.", unlocked: false },
-  { id: 8, title: "Kıdemli Üye", icon: Award, gradient: "linear-gradient(135deg, #F472B6, #DB2777)", desc: "Platformda 6 ayını dolduran kullanıcılara verilir.", unlocked: false },
-  { id: 9, title: "Kusursuz Sicil", icon: ShieldCheck, gradient: "linear-gradient(135deg, #38BDF8, #0284C7)", desc: "Hiçbir iş iptali veya cezası almadan 10 görev tamamlama ile açılır.", unlocked: false },
-  { id: 10, title: "İletişim Uzmanı", icon: Smile, gradient: "linear-gradient(135deg, #FBBF24, #D97706)", desc: "İşverenlerle olan mesajlaşma başarısı ve nezaket puanı ile açılır.", unlocked: true },
-  { id: 11, title: "Garsonlar Kralı", icon: Coffee, gradient: "linear-gradient(135deg, #FB7185, #E11D48)", desc: "Yeme-içme sektöründe 5+ başarılı hizmet verince açılır.", unlocked: false },
-  { id: 12, title: "Hızlı Kurye", icon: Truck, gradient: "linear-gradient(135deg, #4ADE80, #16A34A)", desc: "Kurye ve lojistik kategorisinde 10 teslimat tamamlayınca açılır.", unlocked: false },
-  { id: 13, title: "Temizlik Gurusu", icon: Sparkles, gradient: "linear-gradient(135deg, #818CF8, #4F46E5)", desc: "Temizlik görevlerinde tam puan alarak açılır.", unlocked: false },
-  { id: 14, title: "Depo Canavarı", icon: Package, gradient: "linear-gradient(135deg, #FB923C, #C2410C)", desc: "Fiziksel güç ve lojistik/depo işlerinde 5 kez görev alınca açılır.", unlocked: false },
-  { id: 15, title: "Etkinlik Akıncısı", icon: Users, gradient: "linear-gradient(135deg, #C084FC, #9333EA)", desc: "Konser, fuar ve organizasyon görevlerinde tam yetkinlik kazanınca açılır.", unlocked: false },
-  { id: 16, title: "İlk Adım", icon: Sparkle, gradient: "linear-gradient(135deg, #38BDF8, #2563EB)", desc: "Platformdaki ilk görevini başarıyla tamamlayan herkese verilir.", unlocked: true },
-  { id: 17, title: "Yevmiye Canavarı", icon: Wallet, gradient: "linear-gradient(135deg, #48BB78, #22543D)", desc: "Tek bir haftada toplam 5.000 ₺ kazanca ulaşınca açılır.", unlocked: false },
-  { id: 18, title: "Günün Kurtarıcısı", icon: FlameKindling, gradient: "linear-gradient(135deg, #ED8936, #9C4221)", desc: "Acil/anlık açılan 'Hemen Lazım' işlerine gidip görevi tamamlayınca açılır.", unlocked: false },
-  { id: 19, title: "5 Yıldızlı Yıldız", icon: Star, gradient: "linear-gradient(135deg, #ECC94B, #B7791F)", desc: "Toplamda 20 adet 5 yıldızlı değerlendirme alınca açılır.", unlocked: false },
-  { id: 20, title: "İşin Hazır Efsanesi", icon: Crown, gradient: "linear-gradient(135deg, #9F7AEA, #553C9A)", desc: "Platformda 50 toplam görevi geride bırakan elite çalışanlara verilir.", unlocked: false },
+  { id: 1, title: "Hızlı Yanıt Veren", icon: Zap, gradient: "linear-gradient(135deg, #93C5FD, #2563EB)", desc: "Son 10 mesajlaşmada ortalama 10 dakika içinde dönüş yaparak açılır." },
+  { id: 2, title: "Süper Çalışan", icon: Star, gradient: "linear-gradient(135deg, #FCD34D, #F97316)", desc: "Tamamlanan işlerde 4.8+ ortalama puan tutturunca açılır." },
+  { id: 3, title: "Dakik Personel", icon: Clock, gradient: "linear-gradient(135deg, #6EE7B7, #10B981)", desc: "İşe başlama saatlerine %100 zamanında uyarak 5 görev tamamlama ile açılır." },
+  { id: 4, title: "Seri İşçi", icon: Flame, gradient: "linear-gradient(135deg, #F87171, #DC2626)", desc: "Arka arkaya 3 gün boyunca farklı görevlerde çalışarak açılır." },
+  { id: 5, title: "Esnek Güç", icon: Compass, gradient: "linear-gradient(135deg, #A78BFA, #7C3AED)", desc: "Hem gece vardiyası hem gündüz işlerinde başarıyla görev alarak açılır." },
+  { id: 6, title: "Güvenilir Profil", icon: Shield, gradient: "linear-gradient(135deg, #34D399, #059669)", desc: "Kimlik doğrulama adımını başarıyla tamamlayınca otomatik açılır." },
+  { id: 7, title: "Onaylı Esnaf Dostu", icon: Users, gradient: "linear-gradient(135deg, #60A5FA, #1D4ED8)", desc: "5 farklı işverenden olumlu referans alınca açılır." },
+  { id: 8, title: "Kıdemli Üye", icon: Award, gradient: "linear-gradient(135deg, #F472B6, #DB2777)", desc: "Platformda 6 ayını dolduran kullanıcılara verilir." },
+  { id: 9, title: "Kusursuz Sicil", icon: ShieldCheck, gradient: "linear-gradient(135deg, #38BDF8, #0284C7)", desc: "Hiçbir iş iptali veya cezası almadan 10 görev tamamlama ile açılır." },
+  { id: 10, title: "İletişim Uzmanı", icon: Smile, gradient: "linear-gradient(135deg, #FBBF24, #D97706)", desc: "İşverenlerle olan mesajlaşma başarısı ve nezaket puanı ile açılır." },
+  { id: 11, title: "Garsonlar Kralı", icon: Coffee, gradient: "linear-gradient(135deg, #FB7185, #E11D48)", desc: "Yeme-içme sektöründe 5+ başarılı hizmet verince açılır." },
+  { id: 12, title: "Hızlı Kurye", icon: Truck, gradient: "linear-gradient(135deg, #4ADE80, #16A34A)", desc: "Kurye ve lojistik kategorisinde 10 teslimat tamamlayınca açılır." },
+  { id: 13, title: "Temizlik Gurusu", icon: Sparkles, gradient: "linear-gradient(135deg, #818CF8, #4F46E5)", desc: "Temizlik görevlerinde tam puan alarak açılır." },
+  { id: 14, title: "Depo Canavarı", icon: Package, gradient: "linear-gradient(135deg, #FB923C, #C2410C)", desc: "Fiziksel güç ve lojistik/depo işlerinde 5 kez görev alınca açılır." },
+  { id: 15, title: "Etkinlik Akıncısı", icon: Users, gradient: "linear-gradient(135deg, #C084FC, #9333EA)", desc: "Konser, fuar ve organizasyon görevlerinde tam yetkinlik kazanınca açılır." },
+  { id: 16, title: "İlk Adım", icon: Sparkle, gradient: "linear-gradient(135deg, #38BDF8, #2563EB)", desc: "Platformdaki ilk görevini başarıyla tamamlayan herkese verilir." },
+  { id: 17, title: "Yevmiye Canavarı", icon: Wallet, gradient: "linear-gradient(135deg, #48BB78, #22543D)", desc: "Tek bir haftada toplam 5.000 ₺ kazanca ulaşınca açılır." },
+  { id: 18, title: "Günün Kurtarıcısı", icon: FlameKindling, gradient: "linear-gradient(135deg, #ED8936, #9C4221)", desc: "Acil/anlık açılan 'Hemen Lazım' işlerine gidip görevi tamamlayınca açılır." },
+  { id: 19, title: "5 Yıldızlı Yıldız", icon: Star, gradient: "linear-gradient(135deg, #ECC94B, #B7791F)", desc: "Toplamda 20 adet 5 yıldızlı değerlendirme alınca açılır." },
+  { id: 20, title: "İşin Hazır Efsanesi", icon: Crown, gradient: "linear-gradient(135deg, #9F7AEA, #553C9A)", desc: "Platformda 50 toplam görevi geride bırakan elite çalışanlara verilir." },
 ];
+
+const ALL_BADGE_IDS = ALL_BADGES.map((b) => b.id);
+const DEFAULT_OMER_BADGES = [1, 2, 3, 6, 10, 16];
 
 const DIFFICULTY_STYLES: Record<string, { bg: string; color: string }> = {
   "Kolay": { bg: "rgba(16,185,129,0.15)", color: COLORS.success },
@@ -173,67 +178,423 @@ const getInitials = (name: string) =>
     .filter(Boolean)
     .map((n) => n[0])
     .join("")
-    .toUpperCase();
+    .toLocaleUpperCase("tr-TR");
 
+// ---------------------------------------------------------------------------
+// Kalıcı Depolama Anahtarları ve Yardımcıları
+// ---------------------------------------------------------------------------
 const USERS_STORAGE_KEY = "isimhazir_users";
 const SESSION_STORAGE_KEY = "isimhazir_session";
 const THEME_STORAGE_KEY = "isimhazir_theme";
+const NOTIFS_STORAGE_KEY = "isimhazir_notifications_v2";
+const JOBS_STORAGE_KEY = "isimhazir_jobs_v2";
+const APPS_STORAGE_KEY = "isimhazir_applications_v2";
+const MAINT_STORAGE_KEY = "isimhazir_maintenance";
 
-function loadUsers(): any[] {
-  if (typeof window === "undefined") return [];
+let memoryUsers: any[] = [];
+let memorySession: string | null = null;
+
+function safeGetItem(key: string): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(USERS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    return window.localStorage.getItem(key);
   } catch {
-    return [];
+    return null;
   }
 }
 
-function saveUsers(users: any[]) {
+function safeSetItem(key: string, value: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeRemoveItem(key: string): void {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // yoksay
+  }
+}
+
+function loadUsers(): any[] {
+  const raw = safeGetItem(USERS_STORAGE_KEY);
+  if (raw === null) return memoryUsers.slice();
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      memoryUsers = parsed;
+      return parsed.slice();
+    }
+    return memoryUsers.slice();
+  } catch {
+    return memoryUsers.slice();
+  }
+}
+
+function saveUsers(users: any[]): boolean {
+  memoryUsers = users.slice();
+  try {
+    return safeSetItem(USERS_STORAGE_KEY, JSON.stringify(users));
+  } catch {
+    return false;
+  }
+}
+
+function normalizeUserRecord(u: any): any {
+  const email = (u.email || "").toLowerCase();
+  const isAdmin = email === "admin@isimhazir.com" || u.role === "admin";
+  const isOmer = email === "omersckn7@gmail.com";
+
+  const defaultUnlocked = isAdmin ? ALL_BADGE_IDS : isOmer ? DEFAULT_OMER_BADGES : [];
+  const unlockedBadgeIds = Array.isArray(u.unlockedBadgeIds) ? u.unlockedBadgeIds : defaultUnlocked;
+
+  const defaultShowcase = isAdmin ? [1, 2, 6, 19, 20] : isOmer ? [1, 2, 3, 6, 16] : [];
+  const rawShowcase = Array.isArray(u.showcasedBadgeIds) ? u.showcasedBadgeIds : defaultShowcase;
+  const showcasedBadgeIds = rawShowcase.filter((id: number) => unlockedBadgeIds.includes(id)).slice(0, 5);
+
+  return {
+    name: u.name || "Kullanıcı",
+    email: u.email || "",
+    password: u.password || "123456",
+    phone: u.phone || "",
+    role: isAdmin ? "admin" : "worker",
+    avatar: u.avatar || null,
+    bio: u.bio ?? "",
+    skills: Array.isArray(u.skills) ? u.skills : [],
+    unlockedBadgeIds,
+    showcasedBadgeIds,
+    verified: typeof u.verified === "boolean" ? u.verified : isAdmin || isOmer,
+    balance: typeof u.balance === "number" ? u.balance : isAdmin ? 15000 : isOmer ? 2900 : 0,
+  };
 }
 
 function seedDefaultUser(): any[] {
-  const users = loadUsers();
-  if (users.length > 0) return users;
-  const seeded = [
-    {
-      name: "Ömer Seçkin",
-      email: "omersckn7@gmail.com",
-      password: "omer123",
-      phone: "0532 123 45 67",
-      avatar: null as string | null,
-      bio: "İnternet ve Ağ Teknolojileri eğitimi aldım; yazılım ve teknoloji dünyasına ilgi duyuyorum. Bunun yanında saha ve hizmet sektöründe esnek çalışma saatlerine uygun, hızlı adapte olabilen, güler yüzlü bir ekip arkadaşıyım.",
-      skills: ["Bilgisayar Ağları", "Teknik Destek", "Müşteri İlişkileri", "Hızlı Öğrenme", "Saha Hizmetleri", "Ekip Çalışması"],
-    },
-  ];
-  saveUsers(seeded);
-  return seeded;
+  let users = loadUsers();
+
+  const defaultAdmin = normalizeUserRecord({
+    name: "Sistem Yöneticisi",
+    email: "admin@isimhazir.com",
+    password: "admin123",
+    phone: "0850 000 00 00",
+    role: "admin",
+    avatar: null,
+    bio: "İşimHazır Platformu Resmi Sistem Yöneticisi ve Baş Moderatör Hesabı.",
+    skills: ["Sistem Yönetimi", "Moderatörlük", "İletişim Becerisi", "Ekip Çalışması"],
+    unlockedBadgeIds: ALL_BADGE_IDS,
+    showcasedBadgeIds: [20, 19, 6, 2, 1],
+    verified: true,
+    balance: 15000,
+  });
+
+  const defaultOmer = normalizeUserRecord({
+    name: "Ömer Seçkin",
+    email: "omersckn7@gmail.com",
+    password: "omer123",
+    phone: "0532 123 45 67",
+    role: "worker",
+    avatar: null,
+    bio: "İnternet ve Ağ Teknolojileri eğitimi aldım; yazılım ve teknoloji dünyasına ilgi duyuyorum. Bunun yanında saha ve hizmet sektöründe esnek çalışma saatlerine uygun, hızlı adapte olabilen, güler yüzlü bir ekip arkadaşıyım.",
+    skills: ["Bilgisayar Ağları", "Teknik Destek", "Müşteri İlişkileri", "Hızlı Öğrenme", "Saha Hizmetleri", "Ekip Çalışması"],
+    unlockedBadgeIds: DEFAULT_OMER_BADGES,
+    showcasedBadgeIds: [1, 2, 3, 6, 16],
+    verified: true,
+    balance: 2900,
+  });
+
+  if (users.length === 0) {
+    const initial = [defaultAdmin, defaultOmer];
+    saveUsers(initial);
+    return initial;
+  }
+
+  let updated = false;
+  users = users.map((u) => {
+    const norm = normalizeUserRecord(u);
+    if (JSON.stringify(norm) !== JSON.stringify(u)) updated = true;
+    return norm;
+  });
+
+  if (!users.some((u) => u.email.toLowerCase() === "admin@isimhazir.com")) {
+    users.unshift(defaultAdmin);
+    updated = true;
+  }
+  if (!users.some((u) => u.email.toLowerCase() === "omersckn7@gmail.com")) {
+    users.push(defaultOmer);
+    updated = true;
+  }
+
+  if (updated) saveUsers(users);
+  return users;
 }
 
-function updateUserRecord(email: string, patch: any) {
+function updateUserRecord(email: string, patch: any): boolean {
   const users = loadUsers();
-  const idx = users.findIndex((u) => u.email.toLowerCase() === email.toLowerCase());
-  if (idx !== -1) {
-    users[idx] = { ...users[idx], ...patch };
-    saveUsers(users);
-  }
+  const idx = users.findIndex((u) => (u.email || "").toLowerCase() === email.toLowerCase());
+  if (idx === -1) return true;
+  users[idx] = normalizeUserRecord({ ...users[idx], ...patch });
+  return saveUsers(users);
 }
 
 function getSession(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(SESSION_STORAGE_KEY);
+  const stored = safeGetItem(SESSION_STORAGE_KEY);
+  return stored !== null ? stored : memorySession;
 }
 
 function persistSession(email: string) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(SESSION_STORAGE_KEY, email.toLowerCase());
+  memorySession = email.toLowerCase();
+  safeSetItem(SESSION_STORAGE_KEY, email.toLowerCase());
 }
 
 function clearSession() {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  memorySession = null;
+  safeRemoveItem(SESSION_STORAGE_KEY);
+}
+
+const DEFAULT_JOBS = [
+  {
+    id: 1,
+    title: "Garson",
+    company: "İstanbul Catering",
+    location: "Beşiktaş, İstanbul",
+    pay: "850 ₺ / Günlük",
+    rating: 4.8,
+    reviews: 128,
+    category: "Garson",
+    workType: "Yarı Zamanlı",
+    distanceKm: 3,
+    hours: "18:00 - 23:00",
+    date: "14 Kasım 2026, Cumartesi",
+    difficulty: "Orta",
+    description: "Düğün organizasyonunda garson olarak çalışacak, servis düzeni ve misafir karşılama işlerinde destek olacak ekip arkadaşı arıyoruz.",
+  },
+  {
+    id: 2,
+    title: "Motorlu Kurye",
+    company: "Marmara Lojistik",
+    location: "Kadıköy, İstanbul",
+    pay: "950 ₺ / Günlük",
+    rating: 4.6,
+    reviews: 94,
+    category: "Kurye",
+    workType: "Tam Zamanlı",
+    distanceKm: 7,
+    hours: "09:00 - 18:00",
+    date: "16 Kasım 2026, Pazartesi",
+    difficulty: "Orta",
+    description: "Kadıköy ve çevresinde günlük paket teslimatı yapacak motoru olan, ehliyet sahibi kurye arkadaşı arıyoruz. Benzin masrafı şirket tarafından karşılanır.",
+  },
+  {
+    id: 3,
+    title: "Temizlik Görevlisi",
+    company: "Ege Temizlik",
+    location: "Konak, İzmir",
+    pay: "750 ₺ / Günlük",
+    rating: 4.5,
+    reviews: 61,
+    category: "Temizlik",
+    workType: "Yarı Zamanlı",
+    distanceKm: 15,
+    hours: "08:00 - 14:00",
+    date: "15 Kasım 2026, Pazar",
+    difficulty: "Kolay",
+    description: "Ofis katlarının genel temizliği için deneyimli, düzenli çalışan bir temizlik görevlisi arıyoruz. Malzemeler tarafımızca sağlanmaktadır.",
+  },
+  {
+    id: 4,
+    title: "Kasiyer",
+    company: "Merkez Market",
+    location: "Çankaya, Ankara",
+    pay: "800 ₺ / Günlük",
+    rating: 4.7,
+    reviews: 112,
+    category: "Kasiyer",
+    workType: "Tam Zamanlı",
+    distanceKm: 4,
+    hours: "10:00 - 19:00",
+    date: "17 Kasım 2026, Salı",
+    difficulty: "Kolay",
+    description: "Market kasasında ürün okutma, tahsilat ve müşteri karşılama görevlerini yürütecek güler yüzlü bir kasiyer arıyoruz. Deneyim şart değildir.",
+  },
+  {
+    id: 5,
+    title: "Depo Yükleme ve Lojistik Elemanı",
+    company: "Anadolu Depo Merkezi",
+    location: "Tuzla, İstanbul",
+    pay: "1.400 ₺ / Günlük",
+    rating: 4.4,
+    reviews: 73,
+    category: "Depo",
+    workType: "Tam Zamanlı",
+    distanceKm: 18,
+    hours: "07:00 - 16:00",
+    date: "18 Kasım 2026, Çarşamba",
+    difficulty: "Zor / Fiziksel Güç Gerektirir",
+    description: "Depoda palet yükleme/boşaltma, koli taşıma ve sevkiyat hazırlığı yapacak fiziksel olarak güçlü ekip arkadaşları arıyoruz.",
+  },
+  {
+    id: 6,
+    title: "İnşaat Sonrası Temizlik Uzmanı",
+    company: "Bursa Organizasyon",
+    location: "İnegöl, Bursa",
+    pay: "1.200 ₺ / Günlük",
+    rating: 4.7,
+    reviews: 42,
+    category: "İnşaat",
+    workType: "Yarı Zamanlı",
+    distanceKm: 5,
+    hours: "08:00 - 17:00",
+    date: "19 Kasım 2026, Perşembe",
+    difficulty: "Zor / Fiziksel Güç Gerektirir",
+    description: "Yeni teslim edilen mobilya showroom ve konut projesinde ince temizlik yapacak dayanıklı ekip arkadaşları arıyoruz.",
+  },
+  {
+    id: 7,
+    title: "Konser Alanı Güvenlik / Yönlendirme",
+    company: "Marmara Etkinlik A.Ş.",
+    location: "Maslak, İstanbul",
+    pay: "1.100 ₺ / Günlük",
+    rating: 4.6,
+    reviews: 88,
+    category: "Güvenlik",
+    workType: "Yarı Zamanlı",
+    distanceKm: 9,
+    hours: "16:00 - 00:00",
+    date: "20 Kasım 2026, Cuma",
+    difficulty: "Orta",
+    description: "Konser alanında giriş kontrolü, kalabalık yönlendirme ve genel güvenlik desteği sağlayacak personel arıyoruz.",
+  },
+  {
+    id: 8,
+    title: "Fuar Hostu / Karşılama Personeli",
+    company: "İstanbul Fuar Merkezi",
+    location: "Yeşilköy, İstanbul",
+    pay: "1.250 ₺ / Günlük",
+    rating: 4.9,
+    reviews: 65,
+    category: "Etkinlik",
+    workType: "Yarı Zamanlı",
+    distanceKm: 11,
+    hours: "09:00 - 19:00",
+    date: "21 Kasım 2026, Cumartesi",
+    difficulty: "Kolay",
+    description: "Uluslararası fuarda ziyaretçileri karşılayacak, temsil yeteneği yüksek hostes/host arıyoruz.",
+  },
+  {
+    id: 9,
+    title: "Mobil Uygulama Test Uzmanı",
+    company: "Kodçu Yazılım",
+    location: "Levent, İstanbul",
+    pay: "1.350 ₺ / Günlük",
+    rating: 4.7,
+    reviews: 37,
+    category: "Teknoloji",
+    workType: "Tam Zamanlı",
+    distanceKm: 6,
+    hours: "10:00 - 18:00",
+    date: "22 Kasım 2026, Pazar",
+    difficulty: "Orta",
+    description: "Geliştirilmekte olan mobil uygulamalarda manuel test senaryoları koşacak, hata raporları hazırlayacak test uzmanı arıyoruz.",
+  },
+];
+
+const DEFAULT_NOTIFICATIONS = [
+  {
+    id: 101,
+    type: "applications",
+    title: "Yeni Başvuru Alındı",
+    desc: "Garson ilanına başvurunuz işverene iletildi.",
+    time: "10 dk önce",
+    targetEmail: "all",
+    unread: true,
+    isSystem: false,
+  },
+  {
+    id: 102,
+    type: "chat",
+    company: "İstanbul Catering",
+    title: "Yeni Mesajınız Var",
+    desc: "İstanbul Catering size bir mesaj gönderdi.",
+    time: "1 sa önce",
+    targetEmail: "all",
+    unread: true,
+    isSystem: false,
+  },
+  {
+    id: 103,
+    type: "applications",
+    title: "İşe Alındınız",
+    desc: "Tebrikler! Marmara Lojistik sizi işe aldı.",
+    time: "Dün",
+    targetEmail: "omersckn7@gmail.com",
+    unread: false,
+    isSystem: false,
+  },
+];
+
+const DEFAULT_APPLICATIONS = [
+  { id: 1, jobId: 1, userEmail: "omersckn7@gmail.com", title: "Garson", company: "İstanbul Catering", date: "Başvuru: 8 Kasım 2026", status: "İnceleniyor" },
+  { id: 2, jobId: 2, userEmail: "omersckn7@gmail.com", title: "Motorlu Kurye", company: "Marmara Lojistik", date: "Başvuru: 7 Kasım 2026", status: "Kabul Edildi" },
+  { id: 3, jobId: 8, userEmail: "omersckn7@gmail.com", title: "Fuar Hostu / Karşılama Personeli", company: "İstanbul Fuar Merkezi", date: "Başvuru: 6 Kasım 2026", status: "Görüşmeye Çağrıldı" },
+];
+
+function loadJobs(): any[] {
+  const raw = safeGetItem(JOBS_STORAGE_KEY);
+  if (!raw) {
+    safeSetItem(JOBS_STORAGE_KEY, JSON.stringify(DEFAULT_JOBS));
+    return DEFAULT_JOBS;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_JOBS;
+  } catch {
+    return DEFAULT_JOBS;
+  }
+}
+
+function saveJobs(jobs: any[]) {
+  safeSetItem(JOBS_STORAGE_KEY, JSON.stringify(jobs));
+}
+
+function loadNotifications(): any[] {
+  const raw = safeGetItem(NOTIFS_STORAGE_KEY);
+  if (!raw) {
+    safeSetItem(NOTIFS_STORAGE_KEY, JSON.stringify(DEFAULT_NOTIFICATIONS));
+    return DEFAULT_NOTIFICATIONS;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_NOTIFICATIONS;
+  } catch {
+    return DEFAULT_NOTIFICATIONS;
+  }
+}
+
+function saveNotifications(list: any[]) {
+  safeSetItem(NOTIFS_STORAGE_KEY, JSON.stringify(list));
+}
+
+function loadApplications(): any[] {
+  const raw = safeGetItem(APPS_STORAGE_KEY);
+  if (!raw) {
+    safeSetItem(APPS_STORAGE_KEY, JSON.stringify(DEFAULT_APPLICATIONS));
+    return DEFAULT_APPLICATIONS;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_APPLICATIONS;
+  } catch {
+    return DEFAULT_APPLICATIONS;
+  }
+}
+
+function saveApplications(list: any[]) {
+  safeSetItem(APPS_STORAGE_KEY, JSON.stringify(list));
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -268,7 +629,7 @@ function Avatar({
         // eslint-disable-next-line @next/next/no-img-element
         <img src={photo || "/placeholder.svg"} alt={`${name} profil fotoğrafı`} className="w-full h-full object-cover" />
       ) : (
-        <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize, color: "#FFFFFF" }}>{getInitials(name)}</span>
+        <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize, color: "#FFFFFF" }}>{getInitials(name || "K")}</span>
       )}
     </div>
   );
@@ -315,12 +676,12 @@ function StatusBar({ dark }: { dark?: boolean }) {
   );
 }
 
-function BottomNav({ active, onNavigate }: { active: string; onNavigate: (key: string) => void }) {
+function BottomNav({ active, onNavigate, unreadCount = 0 }: { active: string; onNavigate: (key: string) => void; unreadCount?: number }) {
   const items = [
     { key: "home", label: "Ana Sayfa", icon: Home },
     { key: "jobs", label: "İşler", icon: Briefcase },
     { key: "chat", label: "Mesajlar", icon: MessageCircle },
-    { key: "alerts", label: "Bildirimler", icon: Bell },
+    { key: "alerts", label: "Bildirimler", icon: Bell, badge: unreadCount },
     { key: "profile", label: "Profil", icon: User },
   ];
   return (
@@ -335,10 +696,20 @@ function BottomNav({ active, onNavigate }: { active: string; onNavigate: (key: s
           <button
             key={it.key}
             onClick={() => onNavigate(it.key)}
-            className="flex flex-col items-center gap-0.5 flex-1 cursor-pointer"
+            className="flex flex-col items-center gap-0.5 flex-1 cursor-pointer relative"
             style={{ color: isActive ? COLORS.primary : COLORS.textLight }}
           >
-            <Icon size={20} strokeWidth={isActive ? 2.4 : 2} />
+            <div className="relative">
+              <Icon size={20} strokeWidth={isActive ? 2.4 : 2} />
+              {it.badge && it.badge > 0 ? (
+                <span
+                  className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center"
+                  style={{ background: "#EF4444", color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}
+                >
+                  {it.badge > 9 ? "9+" : it.badge}
+                </span>
+              ) : null}
+            </div>
             <span style={{ fontFamily: "Poppins", fontSize: 10, fontWeight: isActive ? 600 : 500 }}>{it.label}</span>
           </button>
         );
@@ -473,6 +844,13 @@ function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
     setConfirmPassword("");
   };
 
+  const quickFill = (e: string, p: string) => {
+    setMode("login");
+    setEmail(e);
+    setPassword(p);
+    setError("");
+  };
+
   const handleSubmit = () => {
     setError("");
     const trimmedEmail = email.trim().toLowerCase();
@@ -482,8 +860,8 @@ function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
         setError("Lütfen e-posta ve şifrenizi girin.");
         return;
       }
-      const users = loadUsers();
-      const found = users.find((u: any) => u.email.toLowerCase() === trimmedEmail);
+      const users = seedDefaultUser();
+      const found = users.find((u: any) => (u.email || "").toLowerCase() === trimmedEmail);
       if (!found || found.password !== password) {
         setError("E-posta veya şifre hatalı. Lütfen tekrar deneyin.");
         return;
@@ -491,8 +869,8 @@ function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
       setSubmitting(true);
       setTimeout(() => {
         setSubmitting(false);
-        onLogin(found);
-      }, 350);
+        onLogin(normalizeUserRecord(found));
+      }, 300);
       return;
     }
 
@@ -512,26 +890,32 @@ function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
       setError("Girdiğiniz şifreler eşleşmiyor.");
       return;
     }
-    const users = loadUsers();
-    if (users.some((u: any) => u.email.toLowerCase() === trimmedEmail)) {
+    const users = seedDefaultUser();
+    if (users.some((u: any) => (u.email || "").toLowerCase() === trimmedEmail)) {
       setError("Bu e-posta adresiyle zaten bir hesap mevcut.");
       return;
     }
-    const record = {
+
+    const record = normalizeUserRecord({
       name: name.trim(),
       email: trimmedEmail,
       phone: phone.trim(),
       password,
-      avatar: null as string | null,
+      role: trimmedEmail === "admin@isimhazir.com" ? "admin" : "worker",
+      avatar: null,
       bio: "",
-      skills: [] as string[],
-    };
+      skills: [],
+      unlockedBadgeIds: [],
+      showcasedBadgeIds: [],
+      verified: false,
+      balance: 0,
+    });
     saveUsers([...users, record]);
     setSubmitting(true);
     setTimeout(() => {
       setSubmitting(false);
       onLogin(record);
-    }, 350);
+    }, 300);
   };
 
   const handleEnter = (e: React.KeyboardEvent) => {
@@ -642,12 +1026,6 @@ function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
             </div>
           )}
 
-          {mode === "login" && (
-            <div className="text-right" style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.primary, fontWeight: 500 }}>
-              Şifremi Unuttum?
-            </div>
-          )}
-
           {error && (
             <div className="rounded-xl px-4 py-3 flex items-center gap-2" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid #FECACA" }}>
               <X size={14} color="#EF4444" strokeWidth={2.5} />
@@ -655,11 +1033,35 @@ function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
             </div>
           )}
 
-          {mode === "login" && !error && (
-            <div className="rounded-xl px-4 py-3" style={{ background: "rgba(37,99,235,0.1)" }}>
-              <span style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.primary, fontWeight: 500, lineHeight: 1.5 }}>
-                Test hesabı: omersckn7@gmail.com / omer123
-              </span>
+          {mode === "login" && (
+            <div className="rounded-xl p-3 flex flex-col gap-2 border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+              <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted, fontWeight: 600 }}>
+                HIZLI GİRİŞ (Dokunarak Doldur):
+              </div>
+              <button
+                type="button"
+                onClick={() => quickFill("omersckn7@gmail.com", "omer123")}
+                className="w-full text-left px-3 py-2 rounded-lg border cursor-pointer flex items-center justify-between"
+                style={{ background: COLORS.white, borderColor: COLORS.border }}
+              >
+                <div>
+                  <div style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.primary, fontWeight: 600 }}>İşçi: Ömer Seçkin</div>
+                  <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>omersckn7@gmail.com / omer123</div>
+                </div>
+                <ChevronRight size={14} color={COLORS.primary} />
+              </button>
+              <button
+                type="button"
+                onClick={() => quickFill("admin@isimhazir.com", "admin123")}
+                className="w-full text-left px-3 py-2 rounded-lg border cursor-pointer flex items-center justify-between"
+                style={{ background: "rgba(239,68,68,0.06)", borderColor: "#FCA5A5" }}
+              >
+                <div>
+                  <div style={{ fontFamily: "Poppins", fontSize: 11, color: "#EF4444", fontWeight: 700 }}>Admin: Sistem Yöneticisi</div>
+                  <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>admin@isimhazir.com / admin123</div>
+                </div>
+                <ChevronRight size={14} color="#EF4444" />
+              </button>
             </div>
           )}
         </div>
@@ -679,180 +1081,730 @@ function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
   );
 }
 
-const JOB_LISTINGS = [
-  {
-    id: 1,
-    title: "Garson",
-    company: "İstanbul Catering",
-    location: "Beşiktaş, İstanbul",
-    pay: "850 ₺ / Günlük",
-    rating: 4.8,
-    reviews: 128,
-    category: "Garson",
-    workType: "Yarı Zamanlı",
-    distanceKm: 3,
-    hours: "18:00 - 23:00",
-    date: "25 Mayıs 2024, Cumartesi",
-    difficulty: "Orta",
-    description: "Düğün organizasyonunda garson olarak çalışacak, servis düzeni ve misafir karşılama işlerinde destek olacak ekip arkadaşı arıyoruz.",
-  },
-  {
-    id: 2,
-    title: "Motorlu Kurye",
-    company: "Marmara Lojistik",
-    location: "Kadıköy, İstanbul",
-    pay: "700 ₺ / Günlük",
-    rating: 4.6,
-    reviews: 94,
-    category: "Kurye",
-    workType: "Tam Zamanlı",
-    distanceKm: 7,
-    hours: "09:00 - 18:00",
-    date: "27 Mayıs 2024, Pazartesi",
-    difficulty: "Orta",
-    description: "Kadıköy ve çevresinde günlük paket teslimatı yapacak motoru olan, ehliyet sahibi kurye arkadaşı arıyoruz. Benzin masrafı şirket tarafından karşılanır.",
-  },
-  {
-    id: 3,
-    title: "Temizlik Görevlisi",
-    company: "Ege Temizlik",
-    location: "Konak, İzmir",
-    pay: "600 ₺ / Günlük",
-    rating: 4.5,
-    reviews: 61,
-    category: "Temizlik",
-    workType: "Yarı Zamanlı",
-    distanceKm: 15,
-    hours: "08:00 - 14:00",
-    date: "26 Mayıs 2024, Pazar",
-    difficulty: "Kolay",
-    description: "Ofis katlarının genel temizliği için deneyimli, düzenli çalışan bir temizlik görevlisi arıyoruz. Malzemeler tarafımızca sağlanmaktadır.",
-  },
-  {
-    id: 4,
-    title: "Kasiyer",
-    company: "Merkez Market",
-    location: "Çankaya, Ankara",
-    pay: "750 ₺ / Günlük",
-    rating: 4.7,
-    reviews: 112,
-    category: "Kasiyer",
-    workType: "Tam Zamanlı",
-    distanceKm: 4,
-    hours: "10:00 - 19:00",
-    date: "28 Mayıs 2024, Salı",
-    difficulty: "Kolay",
-    description: "Market kasasında ürün okutma, tahsilat ve müşteri karşılama görevlerini yürütecek güler yüzlü bir kasiyer arıyoruz. Deneyim şart değildir.",
-  },
-  {
-    id: 5,
-    title: "Depo Yükleme ve Lojistik Elemanı",
-    company: "Anadolu Depo Merkezi",
-    location: "Tuzla, İstanbul",
-    pay: "1.400 ₺ / Günlük",
-    rating: 4.4,
-    reviews: 73,
-    category: "Depo",
-    workType: "Tam Zamanlı",
-    distanceKm: 18,
-    hours: "07:00 - 16:00",
-    date: "29 Mayıs 2024, Çarşamba",
-    difficulty: "Zor / Fiziksel Güç Gerektirir",
-    description: "Depoda palet yükleme/boşaltma, koli taşıma ve sevkiyat hazırlığı yapacak fiziksel olarak güçlü ekip arkadaşları arıyoruz. Forklift deneyimi avantajdır.",
-  },
-  {
-    id: 6,
-    title: "İnşaat Sonrası Temizlik Uzmanı",
-    company: "Bursa Organizasyon",
-    location: "Nilüfer, Bursa",
-    pay: "1.100 ₺ / Günlük",
-    rating: 4.3,
-    reviews: 42,
-    category: "İnşaat",
-    workType: "Yarı Zamanlı",
-    distanceKm: 12,
-    hours: "08:00 - 17:00",
-    date: "30 Mayıs 2024, Perşembe",
-    difficulty: "Zor / Fiziksel Güç Gerektirir",
-    description: "Yeni teslim edilen konut projesinde ince inşaat sonrası moloz temizliği, cam ve yüzey temizliği yapacak dayanıklı bir ekip arıyoruz.",
-  },
-  {
-    id: 7,
-    title: "Konser Alanı Güvenlik / Yönlendirme",
-    company: "Marmara Etkinlik A.Ş.",
-    location: "Maslak, İstanbul",
-    pay: "1.000 ₺ / Günlük",
-    rating: 4.6,
-    reviews: 88,
-    category: "Güvenlik",
-    workType: "Yarı Zamanlı",
-    distanceKm: 9,
-    hours: "16:00 - 00:00",
-    date: "31 Mayıs 2024, Cuma",
-    difficulty: "Orta",
-    description: "Konser alanında giriş kontrolü, kalabalık yönlendirme ve genel güvenlik desteği sağlayacak, dış mekanda ayakta çalışabilecek personel arıyoruz.",
-  },
-  {
-    id: 8,
-    title: "Fuar Hostu / İngilizce Bilen Karşılama",
-    company: "İstanbul Fuar Merkezi",
-    location: "Yeşilköy, İstanbul",
-    pay: "1.250 ₺ / Günlük",
-    rating: 4.9,
-    reviews: 65,
-    category: "Etkinlik",
-    workType: "Yarı Zamanlı",
-    distanceKm: 21,
-    hours: "09:00 - 19:00",
-    date: "1 Haziran 2024, Cumartesi",
-    difficulty: "Kolay",
-    description: "Uluslararası fuarda yabancı ve yerli ziyaretçileri karşılayacak, temsil yeteneği yüksek, akıcı İngilizce konuşabilen hostes/host arıyoruz.",
-  },
-  {
-    id: 9,
-    title: "Mobil Uygulama Test Uzmanı",
-    company: "Kodçu Yazılım",
-    location: "Levent, İstanbul",
-    pay: "1.300 ₺ / Günlük",
-    rating: 4.7,
-    reviews: 37,
-    category: "Teknoloji",
-    workType: "Tam Zamanlı",
-    distanceKm: 6,
-    hours: "10:00 - 18:00",
-    date: "2 Haziran 2024, Pazar",
-    difficulty: "Orta",
-    description: "Geliştirilmekte olan mobil uygulamalarda manuel test senaryoları koşacak, hata (bug) raporları hazırlayacak, teknolojiye meraklı bir test uzmanı arıyoruz.",
-  },
-  {
-    id: 10,
-    title: "Gece Vardiyası Depo Sorumlusu",
-    company: "Anadolu Depo Merkezi",
-    location: "Tuzla, İstanbul",
-    pay: "1.500 ₺ / Günlük",
-    rating: 4.5,
-    reviews: 29,
-    category: "Depo",
-    workType: "Tam Zamanlı",
-    distanceKm: 18,
-    hours: "22:00 - 06:00",
-    date: "3 Haziran 2024, Pazartesi",
-    difficulty: "Zor / Fiziksel Güç Gerektirir",
-    description: "Gece vardiyasında depo giriş-çıkış takibi, envanter kontrolü ve ekip koordinasyonu yapacak, gece çalışmaya uygun sorumlu bir personel arıyoruz.",
-  },
-];
-
 const parsePay = (payStr: string) => parseInt(payStr.replace(/\./g, ""), 10) || 0;
 const WORK_TYPES = ["Tam Zamanlı", "Yarı Zamanlı"];
 const DISTANCE_OPTIONS = [5, 10, 20];
 const AVG_MARKET_PAY = 900;
 
 const TOP_WORKERS = [
-  { id: 1, name: "Ali K.", rating: 4.9, jobs: 42, color: "#FCD34D", icon: Crown },
-  { id: 2, name: "Ayşe Y.", rating: 4.8, jobs: 38, color: "#E2E8F0", icon: Award },
-  { id: 3, name: "Mehmet D.", rating: 4.8, jobs: 31, color: "#FDBA74", icon: Award },
-  { id: 4, name: "Zeynep S.", rating: 4.7, jobs: 25, color: "transparent", icon: Star },
+  { id: 1, name: "Ali Kaya", shortName: "Ali K.", role: "Garson & Etkinlik", rating: 4.9, jobs: 42, badge: "Süper Çalışan" },
+  { id: 2, name: "Ayşe Yılmaz", shortName: "Ayşe Y.", role: "Fuar & Karşılama", rating: 4.8, jobs: 38, badge: "Dakik Personel" },
+  { id: 3, name: "Mehmet Demir", shortName: "Mehmet D.", role: "Motorlu Kurye", rating: 4.8, jobs: 31, badge: "Hızlı Kurye" },
+  { id: 4, name: "Zeynep Şahin", shortName: "Zeynep S.", role: "Kasiyer", rating: 4.7, jobs: 25, badge: "İletişim Uzmanı" },
+  { id: 5, name: "Caner Erkin", shortName: "Caner E.", role: "Depo & Lojistik", rating: 4.7, jobs: 21, badge: "Depo Canavarı" },
 ];
+
+function LeaderboardModal({ onClose }: { onClose: () => void }) {
+  const top3 = [TOP_WORKERS[1], TOP_WORKERS[0], TOP_WORKERS[2]];
+  const others = TOP_WORKERS.slice(3);
+
+  return (
+    <div
+      className="absolute inset-0 flex flex-col justify-end"
+      style={{ background: "rgba(0,0,0,0.6)", zIndex: 70 }}
+      onClick={onClose}
+    >
+      <div
+        className="rounded-t-3xl px-5 pt-3 pb-7 border-t flex flex-col"
+        style={{ background: COLORS.white, borderColor: COLORS.border, maxHeight: "84%", overflowY: "auto" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="w-10 h-1.5 rounded-full mx-auto mb-3 flex-shrink-0" style={{ background: COLORS.border }} />
+
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: "rgba(249,115,22,0.14)" }}>
+              <Trophy size={18} color={COLORS.accent} />
+            </div>
+            <div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 15, color: COLORS.secondary }}>Haftanın Yıldızları</div>
+              <div style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>En çok görev tamamlayan yüksek puanlı çalışanlar</div>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer flex-shrink-0"
+            style={{ background: COLORS.bg }}
+          >
+            <X size={14} color={COLORS.secondary} />
+          </button>
+        </div>
+
+        <div
+          className="rounded-2xl p-4 mb-4 border flex items-end justify-around gap-2"
+          style={{ background: "linear-gradient(180deg, rgba(37,99,235,0.08) 0%, rgba(15,23,42,0.03) 100%)", borderColor: COLORS.border }}
+        >
+          {top3.map((w, i) => {
+            const isFirst = i === 1;
+            const rank = isFirst ? 1 : i === 0 ? 2 : 3;
+            const ringColor = rank === 1 ? "#F59E0B" : rank === 2 ? "#94A3B8" : "#D97706";
+            const avatarSize = isFirst ? 60 : 48;
+
+            return (
+              <div key={w.id} className="flex flex-col items-center flex-1 min-w-0">
+                <div className="relative mb-1.5">
+                  {isFirst && (
+                    <div
+                      className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full flex items-center justify-center"
+                      style={{ background: "#FCD34D", boxShadow: "0 2px 6px rgba(0,0,0,0.18)", zIndex: 10 }}
+                    >
+                      <Crown size={13} color="#B45309" fill="#B45309" />
+                    </div>
+                  )}
+                  <div
+                    className="rounded-full flex items-center justify-center"
+                    style={{
+                      width: avatarSize,
+                      height: avatarSize,
+                      background: "linear-gradient(135deg,#2563EB,#0F172A)",
+                      border: `3px solid ${ringColor}`,
+                    }}
+                  >
+                    <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: isFirst ? 20 : 15, color: "#FFFFFF" }}>
+                      {getInitials(w.name)}
+                    </span>
+                  </div>
+                  <span
+                    className="absolute -bottom-1 right-0 w-5 h-5 rounded-full flex items-center justify-center"
+                    style={{ background: ringColor, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 10 }}
+                  >
+                    {rank}
+                  </span>
+                </div>
+
+                <div
+                  className="truncate w-full text-center mt-1"
+                  style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}
+                >
+                  {w.shortName}
+                </div>
+                <div className="flex items-center gap-1 mt-0.5">
+                  <Star size={11} color={COLORS.accent} fill={COLORS.accent} />
+                  <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary }}>{w.rating}</span>
+                </div>
+                <span
+                  className="mt-1 px-2 py-0.5 rounded-full"
+                  style={{ background: "rgba(37,99,235,0.1)", color: COLORS.primary, fontFamily: "Poppins", fontWeight: 600, fontSize: 9 }}
+                >
+                  {w.jobs} Görev
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {others.map((w, idx) => (
+            <div
+              key={w.id}
+              className="flex items-center justify-between p-3 rounded-xl border"
+              style={{ background: COLORS.bg, borderColor: COLORS.border }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 12, color: COLORS.muted, width: 18 }}>
+                  #{idx + 4}
+                </span>
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+                  style={{ background: "linear-gradient(135deg,#2563EB,#0F172A)" }}
+                >
+                  <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 12, color: "#FFFFFF" }}>{getInitials(w.name)}</span>
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>
+                    {w.name}
+                  </div>
+                  <div className="truncate" style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>
+                    {w.role} • {w.badge}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col items-end flex-shrink-0">
+                <div className="flex items-center gap-1">
+                  <Star size={11} color={COLORS.accent} fill={COLORS.accent} />
+                  <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary }}>{w.rating}</span>
+                </div>
+                <span style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>{w.jobs} görev</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// GERÇEK İŞLEVSEL ADMIN / MODERATÖR PANELİ
+// ---------------------------------------------------------------------------
+function ModeratorPanelModal({
+  currentUser,
+  onClose,
+  onSyncCurrentUser,
+  onSendSystemNotification,
+  jobs,
+  onAddJob,
+  onDeleteJob,
+  showToast,
+}: {
+  currentUser: any;
+  onClose: () => void;
+  onSyncCurrentUser: (updatedRecord: any) => void;
+  onSendSystemNotification: (title: string, desc: string, targetEmail: string) => void;
+  jobs: any[];
+  onAddJob: (newJob: any) => void;
+  onDeleteJob: (jobId: number) => void;
+  showToast: (msg: string, icon?: React.ReactNode) => void;
+}) {
+  const [activeTab, setActiveTab] = useState<"users" | "announce" | "jobs">("users");
+  const [allUsers, setAllUsers] = useState<any[]>(() => seedDefaultUser());
+  const [selectedEmail, setSelectedEmail] = useState<string>(currentUser.email || "omersckn7@gmail.com");
+
+  // Duyuru state'leri
+  const [annTitle, setAnnTitle] = useState("Sistem Duyurusu");
+  const [annDesc, setAnnDesc] = useState("Profil rozetleri ve görev ödül sistemi güncellenmiştir. Bol kazançlar dileriz!");
+  const [annTarget, setAnnTarget] = useState<string>("all");
+
+  // Yeni ilan ekleme state'leri
+  const [jobTitle, setJobTitle] = useState("");
+  const [jobCompany, setJobCompany] = useState("");
+  const [jobLocation, setJobLocation] = useState("İnegöl, Bursa");
+  const [jobPay, setJobPay] = useState("1.000");
+  const [jobCategory, setJobCategory] = useState("Garson");
+
+  const selectedUser = allUsers.find((u) => u.email.toLowerCase() === selectedEmail.toLowerCase()) || allUsers[0];
+  const selectedUnlocked: number[] = Array.isArray(selectedUser?.unlockedBadgeIds) ? selectedUser.unlockedBadgeIds : [];
+
+  const applyUserPatch = (targetEmail: string, patch: any) => {
+    const updatedList = allUsers.map((u) => {
+      if (u.email.toLowerCase() !== targetEmail.toLowerCase()) return u;
+      return normalizeUserRecord({ ...u, ...patch });
+    });
+    saveUsers(updatedList);
+    setAllUsers(updatedList);
+
+    const updatedTarget = updatedList.find((u) => u.email.toLowerCase() === targetEmail.toLowerCase());
+    if (updatedTarget && updatedTarget.email.toLowerCase() === (currentUser.email || "").toLowerCase()) {
+      onSyncCurrentUser(updatedTarget);
+    }
+  };
+
+  const toggleUserBadge = (badgeId: number) => {
+    if (!selectedUser) return;
+    const has = selectedUnlocked.includes(badgeId);
+    const nextUnlocked = has ? selectedUnlocked.filter((id) => id !== badgeId) : [...selectedUnlocked, badgeId];
+    const currentShowcase: number[] = Array.isArray(selectedUser.showcasedBadgeIds) ? selectedUser.showcasedBadgeIds : [];
+    let nextShowcase = currentShowcase.filter((id) => nextUnlocked.includes(id));
+    if (!has && nextShowcase.length < 5 && !nextShowcase.includes(badgeId)) {
+      nextShowcase = [...nextShowcase, badgeId];
+    }
+    applyUserPatch(selectedUser.email, {
+      unlockedBadgeIds: nextUnlocked,
+      showcasedBadgeIds: nextShowcase,
+    });
+  };
+
+  const unlockAllBadgesForUser = () => {
+    if (!selectedUser) return;
+    const currentShowcase: number[] = Array.isArray(selectedUser.showcasedBadgeIds) ? selectedUser.showcasedBadgeIds : [];
+    const nextShowcase = currentShowcase.length > 0 ? currentShowcase : [1, 2, 6, 19, 20];
+    applyUserPatch(selectedUser.email, {
+      unlockedBadgeIds: ALL_BADGE_IDS,
+      showcasedBadgeIds: nextShowcase.slice(0, 5),
+    });
+    showToast(`${selectedUser.name} için 20/20 rozet aktif edildi!`, <CheckCircle2 size={14} color="#FFFFFF" />);
+  };
+
+  const lockAllBadgesForUser = () => {
+    if (!selectedUser) return;
+    applyUserPatch(selectedUser.email, {
+      unlockedBadgeIds: [],
+      showcasedBadgeIds: [],
+    });
+    showToast(`${selectedUser.name} rozetleri sıfırlandı.`, <X size={14} color="#FFFFFF" />);
+  };
+
+  const adjustBalance = (delta: number, reset = false) => {
+    if (!selectedUser) return;
+    const nextBal = reset ? 0 : Math.max(0, (selectedUser.balance || 0) + delta);
+    applyUserPatch(selectedUser.email, { balance: nextBal });
+    showToast(`${selectedUser.name} bakiyesi: ${nextBal.toLocaleString("tr-TR")} ₺`, <Wallet size={14} color="#FFFFFF" />);
+  };
+
+  const toggleVerified = () => {
+    if (!selectedUser) return;
+    const nextVer = !selectedUser.verified;
+    applyUserPatch(selectedUser.email, { verified: nextVer });
+    showToast(nextVer ? "Hesap doğrulandı" : "Doğrulama kaldırıldı", <BadgeCheck size={14} color="#FFFFFF" />);
+  };
+
+  const handlePublishAnnouncement = () => {
+    if (!annTitle.trim() || !annDesc.trim()) {
+      showToast("Lütfen başlık ve mesaj girin", <X size={14} color="#FFFFFF" />);
+      return;
+    }
+    onSendSystemNotification(annTitle.trim(), annDesc.trim(), annTarget);
+    setAnnDesc("");
+  };
+
+  const handleCreateJob = () => {
+    if (!jobTitle.trim() || !jobCompany.trim()) {
+      showToast("İlan başlığı ve şirket adı zorunludur", <X size={14} color="#FFFFFF" />);
+      return;
+    }
+    const newJob = {
+      id: Date.now(),
+      title: jobTitle.trim(),
+      company: jobCompany.trim(),
+      location: jobLocation.trim() || "İstanbul",
+      pay: `${jobPay.trim() || "1.000"} ₺ / Günlük`,
+      rating: 5.0,
+      reviews: 1,
+      category: jobCategory,
+      workType: "Yarı Zamanlı",
+      distanceKm: 2,
+      hours: "09:00 - 18:00",
+      date: "Bugün / Acil",
+      difficulty: "Orta",
+      description: `${jobCompany.trim()} bünyesinde görev alacak çalışma arkadaşı arıyoruz.`,
+    };
+    onAddJob(newJob);
+    setJobTitle("");
+    setJobCompany("");
+  };
+
+  return (
+    <div
+      className="absolute inset-0 flex flex-col justify-end"
+      style={{ background: "rgba(0,0,0,0.68)", zIndex: 90 }}
+      onClick={onClose}
+    >
+      <div
+        className="w-full rounded-t-3xl px-5 pt-3 pb-6 border-t flex flex-col"
+        style={{ background: COLORS.white, borderColor: COLORS.border, height: "90%" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="w-10 h-1.5 rounded-full mx-auto mb-3 flex-shrink-0" style={{ background: COLORS.border }} />
+
+        <div className="flex items-center justify-between mb-3 flex-shrink-0">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: "rgba(239,68,68,0.15)" }}>
+              <ShieldAlert size={18} color="#EF4444" />
+            </div>
+            <div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 15, color: COLORS.secondary }}>Yönetici &amp; Kontrol Merkezi</div>
+              <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>Tüm değişiklikler gerçek zamanlı kaydedilir</div>
+            </div>
+          </div>
+          <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer" style={{ background: COLORS.bg }}>
+            <X size={14} color={COLORS.secondary} />
+          </button>
+        </div>
+
+        {/* Sekmeler */}
+        <div className="flex gap-1.5 p-1 rounded-xl border mb-3 flex-shrink-0" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+          {[
+            { key: "users", label: `Hesap & Rozet (${allUsers.length})` },
+            { key: "announce", label: "Bildirim Gönder" },
+            { key: "jobs", label: `İlanlar (${jobs.length})` },
+          ].map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setActiveTab(t.key as any)}
+              className="flex-1 py-2 rounded-lg cursor-pointer transition"
+              style={{
+                background: activeTab === t.key ? COLORS.white : "transparent",
+                color: activeTab === t.key ? COLORS.primary : COLORS.muted,
+                fontFamily: "Poppins",
+                fontWeight: 600,
+                fontSize: 11,
+                boxShadow: activeTab === t.key ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* İÇERİK ALANI */}
+        <div className="flex-1 overflow-y-auto no-scrollbar pr-0.5">
+          {activeTab === "users" && (
+            <div className="flex flex-col gap-3">
+              <div>
+                <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.muted, marginBottom: 6 }}>
+                  DÜZENLENECEK HESABI SEÇİN:
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {allUsers.map((u) => {
+                    const isSel = u.email.toLowerCase() === selectedUser?.email.toLowerCase();
+                    const uBadges = Array.isArray(u.unlockedBadgeIds) ? u.unlockedBadgeIds.length : 0;
+                    return (
+                      <button
+                        key={u.email}
+                        onClick={() => setSelectedEmail(u.email)}
+                        className="w-full p-2.5 rounded-xl border flex items-center justify-between text-left cursor-pointer transition"
+                        style={{
+                          background: isSel ? "rgba(37,99,235,0.08)" : COLORS.bg,
+                          borderColor: isSel ? COLORS.primary : COLORS.border,
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Avatar name={u.name} photo={u.avatar} size={34} fontSize={12} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>
+                                {u.name}
+                              </span>
+                              {u.role === "admin" && (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold" style={{ background: "rgba(239,68,68,0.15)", color: "#EF4444" }}>
+                                  ADMIN
+                                </span>
+                              )}
+                            </div>
+                            <div className="truncate" style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>
+                              {u.email}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right flex-shrink-0 ml-2">
+                          <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 11, color: COLORS.primary }}>
+                            {uBadges}/20 Rozet
+                          </div>
+                          <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.success, fontWeight: 600 }}>
+                            {(u.balance || 0).toLocaleString("tr-TR")} ₺
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {selectedUser && (
+                <div className="rounded-2xl p-3.5 border flex flex-col gap-3" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+                  <div className="flex items-center justify-between border-b pb-2.5" style={{ borderColor: COLORS.border }}>
+                    <div>
+                      <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.secondary }}>
+                        {selectedUser.name} — Hesap Ayarları
+                      </div>
+                      <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>{selectedUser.email}</div>
+                    </div>
+                    <button
+                      onClick={toggleVerified}
+                      className="px-2.5 py-1 rounded-full flex items-center gap-1 cursor-pointer"
+                      style={{
+                        background: selectedUser.verified ? "rgba(16,185,129,0.16)" : "rgba(148,163,184,0.2)",
+                        color: selectedUser.verified ? COLORS.success : COLORS.muted,
+                        fontFamily: "Poppins",
+                        fontWeight: 600,
+                        fontSize: 10,
+                      }}
+                    >
+                      <BadgeCheck size={12} />
+                      {selectedUser.verified ? "Doğrulanmış" : "Doğrulanmamış"}
+                    </button>
+                  </div>
+
+                  {/* Cüzdan Bakiyesi Yönetimi */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary }}>Cüzdan Bakiyesi</div>
+                      <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 14, color: COLORS.success }}>
+                        {(selectedUser.balance || 0).toLocaleString("tr-TR")} ₺
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => adjustBalance(500)}
+                        className="px-2.5 py-1.5 rounded-lg cursor-pointer"
+                        style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 10 }}
+                      >
+                        +500 ₺
+                      </button>
+                      <button
+                        onClick={() => adjustBalance(2500)}
+                        className="px-2.5 py-1.5 rounded-lg cursor-pointer"
+                        style={{ background: COLORS.success, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 10 }}
+                      >
+                        +2.500 ₺
+                      </button>
+                      <button
+                        onClick={() => adjustBalance(0, true)}
+                        className="px-2.5 py-1.5 rounded-lg border cursor-pointer"
+                        style={{ background: COLORS.white, borderColor: COLORS.border, color: "#EF4444", fontFamily: "Poppins", fontWeight: 600, fontSize: 10 }}
+                      >
+                        Sıfırla
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Rozet Yönetimi */}
+                  <div className="pt-2 border-t" style={{ borderColor: COLORS.border }}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 12, color: COLORS.secondary }}>
+                        Rozetler ({selectedUnlocked.length} / {ALL_BADGES.length} Açık)
+                      </span>
+                    </div>
+
+                    <div className="flex gap-2 mb-3">
+                      <button
+                        onClick={unlockAllBadgesForUser}
+                        className="flex-1 py-2 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                        style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
+                      >
+                        <Unlock size={13} /> Tüm Rozetleri Aç (20/20)
+                      </button>
+                      <button
+                        onClick={lockAllBadgesForUser}
+                        className="px-3 py-2 rounded-xl border cursor-pointer"
+                        style={{ background: COLORS.white, borderColor: COLORS.border, color: "#EF4444", fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
+                      >
+                        Tümünü Kilitle
+                      </button>
+                    </div>
+
+                    <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted, marginBottom: 8 }}>
+                      Tekil rozetleri açmak veya kapatmak için üzerlerine dokunun:
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2">
+                      {ALL_BADGES.map((b) => {
+                        const Icon = b.icon;
+                        const isUnlocked = selectedUnlocked.includes(b.id);
+                        return (
+                          <button
+                            key={b.id}
+                            onClick={() => toggleUserBadge(b.id)}
+                            className="p-2 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition relative"
+                            style={{
+                              background: isUnlocked ? COLORS.white : "rgba(148,163,184,0.08)",
+                              borderColor: isUnlocked ? COLORS.primary : COLORS.border,
+                              opacity: isUnlocked ? 1 : 0.55,
+                            }}
+                          >
+                            <div
+                              className="w-9 h-9 rounded-xl flex items-center justify-center"
+                              style={{ background: isUnlocked ? b.gradient : COLORS.border }}
+                            >
+                              <Icon size={16} color="#FFFFFF" />
+                            </div>
+                            <span
+                              className="truncate w-full text-center"
+                              style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 8.5, color: COLORS.secondary }}
+                            >
+                              {b.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "announce" && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3.5 rounded-2xl border flex flex-col gap-3" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+                <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.secondary }}>
+                  Gerçek Bildirim / Sistem Duyurusu Gönder
+                </div>
+                <div style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted, lineHeight: 1.4 }}>
+                  Buradan gönderdiğiniz mesajlar kullanıcıların <strong>Bildirimler</strong> sekmesine anında düşer ve zil ikonunda kırmızı bildirim sayacını artırır.
+                </div>
+
+                <div>
+                  <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary, marginBottom: 4 }}>Hedef Kitle</div>
+                  <select
+                    value={annTarget}
+                    onChange={(e) => setAnnTarget(e.target.value)}
+                    style={{
+                      width: "100%",
+                      fontFamily: "Poppins",
+                      fontSize: 12,
+                      color: COLORS.secondary,
+                      background: COLORS.white,
+                      border: `1px solid ${COLORS.border}`,
+                      borderRadius: 10,
+                      padding: "9px 12px",
+                      outline: "none",
+                    }}
+                  >
+                    <option value="all">Tüm Kullanıcılar (Genel Sistem Duyurusu)</option>
+                    {allUsers.map((u) => (
+                      <option key={u.email} value={u.email.toLowerCase()}>
+                        Sadece: {u.name} ({u.email})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary, marginBottom: 4 }}>Bildirim Başlığı</div>
+                  <input
+                    value={annTitle}
+                    onChange={(e) => setAnnTitle(e.target.value)}
+                    placeholder="Örn: Sistem Duyurusu / Tebrikler!"
+                    style={{
+                      width: "100%",
+                      fontFamily: "Poppins",
+                      fontSize: 12,
+                      color: COLORS.secondary,
+                      background: COLORS.white,
+                      border: `1px solid ${COLORS.border}`,
+                      borderRadius: 10,
+                      padding: "9px 12px",
+                      outline: "none",
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary, marginBottom: 4 }}>Mesaj İçeriği</div>
+                  <textarea
+                    value={annDesc}
+                    onChange={(e) => setAnnDesc(e.target.value)}
+                    rows={3}
+                    placeholder="Duyuru veya bildirim metnini yazın..."
+                    style={{
+                      width: "100%",
+                      fontFamily: "Poppins",
+                      fontSize: 12,
+                      color: COLORS.secondary,
+                      background: COLORS.white,
+                      border: `1px solid ${COLORS.border}`,
+                      borderRadius: 10,
+                      padding: "9px 12px",
+                      outline: "none",
+                      resize: "none",
+                    }}
+                  />
+                </div>
+
+                <button
+                  onClick={handlePublishAnnouncement}
+                  className="w-full py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                  style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 13 }}
+                >
+                  <Send size={15} /> Bildirimi Şimdi Yayınla
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "jobs" && (
+            <div className="flex flex-col gap-3">
+              <div className="p-3.5 rounded-2xl border flex flex-col gap-2.5" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+                <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.secondary }}>Yeni İş İlanı Yayınla</div>
+                <input
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  placeholder="İlan Başlığı (Örn: Hafta Sonu Garson)"
+                  style={{
+                    width: "100%",
+                    fontFamily: "Poppins",
+                    fontSize: 12,
+                    color: COLORS.secondary,
+                    background: COLORS.white,
+                    border: `1px solid ${COLORS.border}`,
+                    borderRadius: 10,
+                    padding: "8px 12px",
+                    outline: "none",
+                  }}
+                />
+                <input
+                  value={jobCompany}
+                  onChange={(e) => setJobCompany(e.target.value)}
+                  placeholder="Şirket Adı (Örn: Seçkin Mobilya & Cafe)"
+                  style={{
+                    width: "100%",
+                    fontFamily: "Poppins",
+                    fontSize: 12,
+                    color: COLORS.secondary,
+                    background: COLORS.white,
+                    border: `1px solid ${COLORS.border}`,
+                    borderRadius: 10,
+                    padding: "8px 12px",
+                    outline: "none",
+                  }}
+                />
+                <div className="flex gap-2">
+                  <input
+                    value={jobLocation}
+                    onChange={(e) => setJobLocation(e.target.value)}
+                    placeholder="Konum"
+                    style={{
+                      flex: 1,
+                      fontFamily: "Poppins",
+                      fontSize: 12,
+                      color: COLORS.secondary,
+                      background: COLORS.white,
+                      border: `1px solid ${COLORS.border}`,
+                      borderRadius: 10,
+                      padding: "8px 12px",
+                      outline: "none",
+                    }}
+                  />
+                  <input
+                    value={jobPay}
+                    onChange={(e) => setJobPay(e.target.value)}
+                    placeholder="Ücret (₺)"
+                    style={{
+                      width: 100,
+                      fontFamily: "Poppins",
+                      fontSize: 12,
+                      color: COLORS.secondary,
+                      background: COLORS.white,
+                      border: `1px solid ${COLORS.border}`,
+                      borderRadius: 10,
+                      padding: "8px 12px",
+                      outline: "none",
+                    }}
+                  />
+                </div>
+                <button
+                  onClick={handleCreateJob}
+                  className="w-full py-2.5 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                  style={{ background: COLORS.success, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 12 }}
+                >
+                  <Plus size={15} /> İlanı Yayına Al
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {jobs.map((j) => (
+                  <div
+                    key={j.id}
+                    className="p-3 rounded-xl border flex items-center justify-between"
+                    style={{ background: COLORS.white, borderColor: COLORS.border }}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>
+                        {j.title}
+                      </div>
+                      <div className="truncate" style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>
+                        {j.company} • {j.location} • {j.pay}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => onDeleteJob(j.id)}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer flex-shrink-0 ml-2"
+                      style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444" }}
+                      title="İlanı Sil"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function JobCard({
   job,
@@ -964,10 +1916,10 @@ function MapView({ jobs, onOpenJob }: { jobs: any[]; onOpenJob: (job: any) => vo
           className="absolute flex flex-col items-center cursor-pointer"
           style={{ left: PIN_POSITIONS[i].left, top: PIN_POSITIONS[i].top, transform: "translate(-50%, -100%)" }}
         >
-          <div className="px-2.5 py-1.5 rounded-full" style={{ background: COLORS.secondary, boxShadow: "0 6px 14px rgba(0,0,0,0.3)", whiteSpace: "nowrap" }}>
+          <div className="px-2.5 py-1.5 rounded-full" style={{ background: COLORS.primary, boxShadow: "0 6px 14px rgba(0,0,0,0.3)", whiteSpace: "nowrap" }}>
             <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 11, color: "#FFFFFF" }}>{job.pay.split(" ")[0]}₺</span>
           </div>
-          <div style={{ width: 0, height: 0, borderLeft: "5px solid transparent", borderRight: "5px solid transparent", borderTop: `7px solid ${COLORS.secondary}`, marginTop: -1 }} />
+          <div style={{ width: 0, height: 0, borderLeft: "5px solid transparent", borderRight: "5px solid transparent", borderTop: `7px solid ${COLORS.primary}`, marginTop: -1 }} />
         </button>
       ))}
 
@@ -995,8 +1947,8 @@ function RadarView({ jobs, onOpenJob }: { jobs: any[]; onOpenJob: (job: any) => 
   return (
     <div className="rounded-2xl relative overflow-hidden flex items-center justify-center border" style={{ height: 340, background: "#064E3B", borderColor: COLORS.border }}>
       <div
-        className="absolute inset-0 radar-sweep"
-        style={{ background: "conic-gradient(from 0deg, transparent 70%, rgba(16,185,129,0.55) 100%)", borderRadius: "50%" }}
+        className="absolute w-72 h-72 rounded-full radar-sweep"
+        style={{ background: "conic-gradient(from 0deg, transparent 70%, rgba(16,185,129,0.55) 100%)" }}
       />
       <div className="absolute w-64 h-64 rounded-full" style={{ border: "1px solid rgba(16,185,129,0.2)" }} />
       <div className="absolute w-40 h-40 rounded-full" style={{ border: "1px solid rgba(16,185,129,0.3)" }} />
@@ -1112,32 +2064,42 @@ function FilterModal({ minPay, setMinPay, workTypes, toggleWorkType, maxDistance
   );
 }
 
-function WalletModal({ onClose, showToast }: { onClose: () => void; showToast: (msg: string, icon?: React.ReactNode) => void }) {
-  const earnings = [
-    { id: 1, title: "Garsonluk", company: "İstanbul Catering", amount: "+850 ₺", date: "Dün" },
-    { id: 2, title: "Motorlu Kurye", company: "Marmara Lojistik", amount: "+700 ₺", date: "20 Mayıs" },
-    { id: 3, title: "Temizlik Görevlisi", company: "Ege Temizlik", amount: "+600 ₺", date: "15 Mayıs" },
-    { id: 4, title: "Kasiyer", company: "Merkez Market", amount: "+750 ₺", date: "9 Mayıs" },
-  ];
+const WALLET_EARNINGS = [
+  { id: 1, title: "Garsonluk", company: "İstanbul Catering", amount: "+850 ₺", date: "Dün" },
+  { id: 2, title: "Motorlu Kurye", company: "Marmara Lojistik", amount: "+700 ₺", date: "7 Kasım" },
+  { id: 3, title: "Temizlik Görevlisi", company: "Ege Temizlik", amount: "+600 ₺", date: "2 Kasım" },
+  { id: 4, title: "Kasiyer", company: "Merkez Market", amount: "+750 ₺", date: "29 Ekim" },
+];
 
-  const [balance, setBalance] = useState(2900);
+function WalletModal({
+  user,
+  onClose,
+  onWithdrawBalance,
+  showToast,
+}: {
+  user: any;
+  onClose: () => void;
+  onWithdrawBalance: () => void;
+  showToast: (msg: string, icon?: React.ReactNode) => void;
+}) {
+  const balance = typeof user.balance === "number" ? user.balance : 0;
+  const earnings = balance > 0 ? WALLET_EARNINGS : [];
+
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
   const handleWithdraw = () => {
-    if (balance === 0) return;
+    if (balance === 0 || isWithdrawing) return;
     setIsWithdrawing(true);
     setTimeout(() => {
       setIsWithdrawing(false);
-      setBalance(0);
+      onWithdrawBalance();
       setIsSuccess(true);
       showToast("Para başarıyla banka hesabınıza aktarıldı.", <CheckCircle2 size={14} color="#FFFFFF" />);
-      
-      // Mesajı bir süre sonra sıfırlayabilirsiniz
       setTimeout(() => {
         setIsSuccess(false);
       }, 3000);
-    }, 2000);
+    }, 1400);
   };
 
   return (
@@ -1164,11 +2126,13 @@ function WalletModal({ onClose, showToast }: { onClose: () => void; showToast: (
         </div>
 
         <div className="p-4 rounded-2xl mb-4 relative" style={{ background: "linear-gradient(135deg, #2563EB, #1E40AF)", color: "#FFFFFF" }}>
-          <div style={{ fontFamily: "Poppins", fontSize: 12, opacity: 0.85 }}>Toplam Net Kazanç</div>
+          <div style={{ fontFamily: "Poppins", fontSize: 12, opacity: 0.85 }}>Toplam Net Bakiye</div>
           <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 24, marginTop: 4 }}>
             {balance.toLocaleString("tr-TR")} ₺
           </div>
-          <div style={{ fontFamily: "Poppins", fontSize: 10, opacity: 0.75, marginTop: 2 }}>Bu ay 4 farklı görev tamamlandı</div>
+          <div style={{ fontFamily: "Poppins", fontSize: 10, opacity: 0.75, marginTop: 2 }}>
+            {balance === 0 ? "Çekilebilir bakiye bulunmuyor" : "Anında IBAN hesabına aktarılabilir"}
+          </div>
 
           <button
             onClick={handleWithdraw}
@@ -1180,7 +2144,7 @@ function WalletModal({ onClose, showToast }: { onClose: () => void; showToast: (
               fontFamily: "Poppins",
               fontWeight: 600,
               fontSize: 13,
-              opacity: (balance === 0 && !isSuccess) ? 0.6 : 1,
+              opacity: balance === 0 && !isSuccess ? 0.55 : 1,
             }}
           >
             {isWithdrawing ? (
@@ -1200,33 +2164,60 @@ function WalletModal({ onClose, showToast }: { onClose: () => void; showToast: (
         </div>
 
         <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary, marginBottom: 8 }}>Son İşlem Geçmişi</div>
-        <div className="flex flex-col gap-2">
-          {earnings.map((e) => (
-            <div key={e.id} className="flex items-center justify-between p-3 rounded-xl border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
-              <div>
-                <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>{e.title}</div>
-                <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>
-                  {e.company} • {e.date}
-                </div>
-              </div>
-              <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.success }}>{e.amount}</span>
+        {earnings.length === 0 ? (
+          <div className="flex flex-col items-center text-center py-6 px-4 rounded-xl border" style={{ background: COLORS.bg, borderColor: COLORS.border, borderStyle: "dashed" }}>
+            <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: "rgba(16,185,129,0.12)" }}>
+              <Wallet size={20} color={COLORS.success} />
             </div>
-          ))}
-        </div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Aktif bakiye hareketi yok</div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.textLight, marginTop: 4, lineHeight: 1.5 }}>
+              Görev tamamladığında veya yönetici bakiye tanımladığında burada listelenir.
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {earnings.map((e) => (
+              <div key={e.id} className="flex items-center justify-between p-3 rounded-xl border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+                <div>
+                  <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>{e.title}</div>
+                  <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>
+                    {e.company} • {e.date}
+                  </div>
+                </div>
+                <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.success }}>{e.amount}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavorite, onQuickApply, searchHistory, onAddSearchHistory }: any) {
+function WorkerHomeScreen({
+  user,
+  jobs,
+  unreadCount,
+  onOpenJob,
+  onNavigate,
+  favorites,
+  onToggleFavorite,
+  onQuickApply,
+  searchHistory,
+  onAddSearchHistory,
+  onOpenModerator,
+}: any) {
   const [activeCategory, setActiveCategory] = useState("all");
   const [viewMode, setViewMode] = useState("list");
   const [showFilters, setShowFilters] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [minPay, setMinPay] = useState(0);
   const [workTypes, setWorkTypes] = useState<string[]>([]);
   const [maxDistance, setMaxDistance] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+
+  const isAdmin = (user.email || "").toLowerCase() === "admin@isimhazir.com" || user.role === "admin";
 
   const toggleWorkType = (wt: string) => {
     setWorkTypes((prev) => (prev.includes(wt) ? prev.filter((x) => x !== wt) : [...prev, wt]));
@@ -1238,40 +2229,67 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
   };
   const filtersActive = minPay > 0 || workTypes.length > 0 || maxDistance !== null;
 
-  const filteredJobs = JOB_LISTINGS.filter((j) => {
+  const filteredJobs = jobs.filter((j: any) => {
     if (activeCategory !== "all" && j.category !== activeCategory) return false;
     if (parsePay(j.pay) < minPay) return false;
     if (workTypes.length > 0 && !workTypes.includes(j.workType)) return false;
     if (maxDistance !== null && j.distanceKm > maxDistance) return false;
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const haystack = `${j.title} ${j.company} ${j.category}`.toLowerCase();
+      const q = searchQuery.trim().toLocaleLowerCase("tr-TR");
+      const haystack = `${j.title} ${j.company} ${j.category} ${j.location}`.toLocaleLowerCase("tr-TR");
       if (!haystack.includes(q)) return false;
     }
     return true;
   });
   const headingText = activeCategory === "all" ? "Yakınımdaki İşler" : `${activeCategory} İlanları`;
-  const firstName = user.name.split(" ")[0];
+  const firstName = (user.name || "").split(" ")[0];
 
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
       <StatusBar />
       <div className="px-6 pt-3 flex items-center justify-between">
         <div>
-          <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 18, color: COLORS.secondary }}>Merhaba {firstName} 👋</div>
+          <div className="flex items-center gap-1.5">
+            <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 18, color: COLORS.secondary }}>Merhaba {firstName} 👋</span>
+            {isAdmin && (
+              <span className="px-2 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.12)", color: "#EF4444", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}>
+                YÖNETİCİ
+              </span>
+            )}
+          </div>
           <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted }}>Bugün nasıl bir iş arıyorsun?</div>
         </div>
-        <button
-          onClick={() => onNavigate("alerts")}
-          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border"
-          style={{ background: COLORS.white, borderColor: COLORS.border }}
-        >
-          <Bell size={16} color={COLORS.secondary} />
-        </button>
+        <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={onOpenModerator}
+              title="Yönetici Paneli"
+              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border"
+              style={{ background: "rgba(239,68,68,0.1)", borderColor: "#FCA5A5" }}
+            >
+              <ShieldAlert size={16} color="#EF4444" />
+            </button>
+          )}
+          <button
+            onClick={() => onNavigate("alerts")}
+            className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border relative"
+            style={{ background: COLORS.white, borderColor: COLORS.border }}
+          >
+            <Bell size={16} color={COLORS.secondary} />
+            {unreadCount > 0 && (
+              <span
+                className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center"
+                style={{ background: "#EF4444", color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}
+              >
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className="px-6 mt-4 flex items-center gap-2">
-        <div className="flex-1 flex items-center gap-2 rounded-xl px-4 py-3 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+      <div className="px-6 mt-3.5 flex items-center gap-2">
+        <div className="flex-1 flex items-center gap-2 rounded-xl px-4 py-2.5 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
           <Search size={16} color={COLORS.textLight} />
           <input
             value={searchQuery}
@@ -1281,7 +2299,7 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
               setSearchFocused(false);
               if (searchQuery.trim()) onAddSearchHistory(searchQuery.trim());
             }}
-            placeholder="İş ara..."
+            placeholder="İş, şirket veya şehir ara..."
             className="flex-1 outline-none bg-transparent min-w-0"
             style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary, border: "none" }}
           />
@@ -1293,7 +2311,7 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
         </div>
         <button
           onClick={() => setShowFilters(true)}
-          className="relative w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 cursor-pointer border"
+          className="relative w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 cursor-pointer border"
           style={{ background: COLORS.white, borderColor: COLORS.border }}
         >
           <SlidersHorizontal size={16} color={COLORS.secondary} />
@@ -1317,8 +2335,9 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
         </div>
       )}
 
-      <div className="mt-4 overflow-x-auto no-scrollbar">
-        <div className="flex gap-4" style={{ width: "max-content", paddingLeft: 24, paddingRight: 24 }}>
+      {/* Kategoriler */}
+      <div className="mt-3.5 overflow-x-auto no-scrollbar">
+        <div className="flex gap-3.5" style={{ width: "max-content", paddingLeft: 24, paddingRight: 24 }}>
           {CATEGORIES.map((cat) => {
             const Icon = cat.icon;
             const isActive = activeCategory === cat.key;
@@ -1326,13 +2345,13 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
               <button
                 key={cat.key}
                 onClick={() => setActiveCategory(cat.key)}
-                className="flex flex-col items-center gap-1.5 flex-shrink-0 cursor-pointer"
-                style={{ width: 58 }}
+                className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer"
+                style={{ width: 54 }}
               >
-                <div className="w-14 h-14 rounded-full flex items-center justify-center" style={{ background: isActive ? cat.color : cat.tint }}>
-                  <Icon size={22} color={isActive ? "#FFFFFF" : cat.color} strokeWidth={1.8} />
+                <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: isActive ? COLORS.primary : cat.tint }}>
+                  <Icon size={20} color={isActive ? "#FFFFFF" : cat.color} strokeWidth={1.8} />
                 </div>
-                <span style={{ fontFamily: "Poppins", fontSize: 11, fontWeight: isActive ? 600 : 500, color: isActive ? cat.color : COLORS.muted }}>
+                <span style={{ fontFamily: "Poppins", fontSize: 10, fontWeight: isActive ? 600 : 500, color: isActive ? COLORS.primary : COLORS.muted }}>
                   {cat.label}
                 </span>
               </button>
@@ -1341,53 +2360,39 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
         </div>
       </div>
 
-      {/* HAFTANIN YILDIZLARI (Leaderboard) */}
-      <div className="mt-6 px-6">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Trophy size={18} color={COLORS.accent} />
-            <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 15, color: COLORS.secondary }}>Haftanın Yıldızları</span>
-          </div>
-          <span className="cursor-pointer" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.primary, fontWeight: 600 }}>Tümünü Gör</span>
-        </div>
-        
-        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2" style={{ marginRight: -24, paddingRight: 24 }}>
-          {TOP_WORKERS.map((worker, idx) => (
-            <div key={worker.id} className="flex-shrink-0 rounded-2xl p-3 border relative flex flex-col items-center" style={{ width: 104, background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
-              {idx === 0 && (
-                <div className="absolute -top-2 -right-2 w-7 h-7 rounded-full flex items-center justify-center" style={{ background: "#FCD34D", border: `2px solid ${COLORS.white}`, zIndex: 10, boxShadow: "0 2px 4px rgba(0,0,0,0.1)" }}>
-                  <Crown size={14} color="#B45309" fill="#B45309" />
-                </div>
-              )}
-              {idx === 1 && (
-                <div className="absolute -top-2 -right-2 w-7 h-7 rounded-full flex items-center justify-center" style={{ background: "#E2E8F0", border: `2px solid ${COLORS.white}`, zIndex: 10, boxShadow: "0 2px 4px rgba(0,0,0,0.1)" }}>
-                  <Award size={14} color="#475569" />
-                </div>
-              )}
-              {idx === 2 && (
-                <div className="absolute -top-2 -right-2 w-7 h-7 rounded-full flex items-center justify-center" style={{ background: "#FDBA74", border: `2px solid ${COLORS.white}`, zIndex: 10, boxShadow: "0 2px 4px rgba(0,0,0,0.1)" }}>
-                  <Award size={14} color="#9A3412" />
-                </div>
-              )}
-              <div className="w-14 h-14 rounded-full flex items-center justify-center mb-2 relative" style={{ background: "linear-gradient(135deg,#2563EB,#0F172A)" }}>
-                <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 18, color: "#FFFFFF" }}>{worker.name.charAt(0)}</span>
-              </div>
-              <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary, textAlign: "center", width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {worker.name}
-              </div>
-              <div className="flex items-center gap-1 mt-1">
-                <Star size={12} color={COLORS.accent} fill={COLORS.accent} />
-                <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary }}>{worker.rating}</span>
-              </div>
-              <div style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 10, color: COLORS.muted, marginTop: 4 }}>
-                {worker.jobs} Görev
-              </div>
+      {/* HAFTANIN YILDIZLARI — İnce Modern Hap Bar */}
+      <div className="px-6 mt-3">
+        <button
+          onClick={() => setShowLeaderboard(true)}
+          className="w-full py-2 px-3 rounded-xl border flex items-center justify-between cursor-pointer transition"
+          style={{
+            background: COLORS.white,
+            borderColor: COLORS.border,
+            boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+          }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <div
+              className="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0"
+              style={{ background: "rgba(249,115,22,0.14)" }}
+            >
+              <Trophy size={13} color={COLORS.accent} />
             </div>
-          ))}
-        </div>
+            <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary, flexShrink: 0 }}>
+              Haftanın Yıldızları
+            </span>
+            <span className="truncate" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>
+              • 👑 {TOP_WORKERS[0].shortName} ({TOP_WORKERS[0].rating}) · 🥈 {TOP_WORKERS[1].shortName}
+            </span>
+          </div>
+          <div className="flex items-center gap-0.5 flex-shrink-0 ml-2" style={{ color: COLORS.primary }}>
+            <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 10 }}>Gör</span>
+            <ChevronRight size={13} />
+          </div>
+        </button>
       </div>
 
-      <div className="px-6 mt-6 flex items-center justify-between">
+      <div className="px-6 mt-3.5 flex items-center justify-between">
         <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>{headingText}</div>
         <div className="flex items-center rounded-full p-1 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
           <button
@@ -1402,7 +2407,6 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
             className="rounded-full flex items-center justify-center cursor-pointer"
             style={{ width: 26, height: 26, background: viewMode === "map" ? COLORS.primary : "transparent" }}
           >
-            <Map size={13} color={viewMode === "map" ? "#FFFFFF" : COLORS.textLight} />
           </button>
           <button
             onClick={() => setViewMode("radar")}
@@ -1415,7 +2419,7 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 mt-3 pb-24">
+      <div className="flex-1 overflow-y-auto px-6 mt-2.5 pb-24">
         {viewMode === "map" ? (
           <MapView jobs={filteredJobs} onOpenJob={onOpenJob} />
         ) : viewMode === "radar" ? (
@@ -1431,7 +2435,7 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
             </div>
           </div>
         ) : (
-          filteredJobs.map((job) => (
+          filteredJobs.map((job: any) => (
             <JobCard
               key={job.id}
               job={job}
@@ -1444,7 +2448,7 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
         )}
       </div>
 
-      <BottomNav active="home" onNavigate={onNavigate} />
+      <BottomNav active="home" onNavigate={onNavigate} unreadCount={unreadCount} />
 
       {showFilters && (
         <FilterModal
@@ -1459,6 +2463,8 @@ function WorkerHomeScreen({ user, onOpenJob, onNavigate, favorites, onToggleFavo
           resultCount={filteredJobs.length}
         />
       )}
+
+      {showLeaderboard && <LeaderboardModal onClose={() => setShowLeaderboard(false)} />}
     </div>
   );
 }
@@ -1580,7 +2586,7 @@ function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
   );
 }
 
-function ApplicationSuccessScreen({ onDone }: { onDone: () => void }) {
+function ApplicationSuccessScreen({ job, onDone, onGoApplications }: { job?: any; onDone: () => void; onGoApplications: () => void }) {
   return (
     <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
       <StatusBar />
@@ -1591,15 +2597,27 @@ function ApplicationSuccessScreen({ onDone }: { onDone: () => void }) {
         <div className="text-center" style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 20, color: COLORS.secondary, lineHeight: 1.4 }}>
           Başvurunuz başarıyla iletildi!
         </div>
+        {job && (
+          <div className="mt-2 px-3 py-1 rounded-full" style={{ background: COLORS.bg, fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.primary }}>
+            {job.title} • {job.company}
+          </div>
+        )}
         <div className="text-center mt-3" style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 13, color: COLORS.muted, lineHeight: 1.6 }}>
-          İşveren en kısa sürede dönüş yapacaktır.
+          Başvurunuz &quot;Bekleyen Başvurular&quot; listenize eklendi. İşveren en kısa sürede dönüş yapacaktır.
         </div>
       </div>
-      <div className="px-6 pb-8">
+      <div className="px-6 pb-8 flex flex-col gap-2.5">
+        <button
+          onClick={onGoApplications}
+          className="w-full py-3.5 rounded-xl cursor-pointer"
+          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 14 }}
+        >
+          Başvurularıma Git
+        </button>
         <button
           onClick={onDone}
-          className="w-full py-3.5 rounded-xl cursor-pointer"
-          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15 }}
+          className="w-full py-3 rounded-xl cursor-pointer border"
+          style={{ background: COLORS.white, borderColor: COLORS.border, color: COLORS.secondary, fontFamily: "Poppins", fontWeight: 600, fontSize: 13 }}
         >
           Ana Sayfaya Dön
         </button>
@@ -1616,9 +2634,9 @@ const MESSAGES = [
   { id: 5, name: "Akdeniz Otelcilik", initial: "A", color: "#2563EB", preview: "Pazartesi günü görüşürüz.", time: "2 Gün Önce", unread: false },
 ];
 
-function MessagesScreen({ onNavigate, onOpenChat }: any) {
+function MessagesScreen({ onNavigate, onOpenChat, unreadCount }: any) {
   const [query, setQuery] = useState("");
-  const filtered = MESSAGES.filter((m) => m.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const filtered = MESSAGES.filter((m) => m.name.toLocaleLowerCase("tr-TR").includes(query.trim().toLocaleLowerCase("tr-TR")));
 
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
@@ -1627,10 +2645,18 @@ function MessagesScreen({ onNavigate, onOpenChat }: any) {
         <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 20, color: COLORS.secondary }}>Mesajlar</div>
         <button
           onClick={() => onNavigate("alerts")}
-          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border"
+          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border relative"
           style={{ background: COLORS.white, borderColor: COLORS.border }}
         >
           <Bell size={16} color={COLORS.secondary} />
+          {unreadCount > 0 && (
+            <span
+              className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center"
+              style={{ background: "#EF4444", color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}
+            >
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -1691,7 +2717,7 @@ function MessagesScreen({ onNavigate, onOpenChat }: any) {
         )}
       </div>
 
-      <BottomNav active="chat" onNavigate={onNavigate} />
+      <BottomNav active="chat" onNavigate={onNavigate} unreadCount={unreadCount} />
     </div>
   );
 }
@@ -1789,29 +2815,49 @@ const SKILL_POOL = [
   "React",
   "Kasa Yönetimi",
   "İletişim Becerisi",
+  "Bilgisayar Ağları",
+  "Teknik Destek",
+  "Hızlı Öğrenme",
+  "Saha Hizmetleri",
+  "Ekip Çalışması",
+  "Sistem Yönetimi",
+  "Moderatörlük",
 ];
 const LANGUAGE_SKILLS = [
   { label: "Türkçe", level: "Ana Dil" },
   { label: "İngilizce", level: "Orta Düzey - Müşteri Karşılama" },
 ];
-const VERIFIED_SKILLS = ["Hijyen Sertifikası", "Hızlı Yanıt Veren Çalışan", "5 Yıldızlı Hizmet Uzmanı"];
 
 function WorkerProfileScreen({
   user,
   skills,
   isNewUser,
-  onChangeAvatar,
+  unreadCount,
+  onPickAvatar,
   onNavigate,
   onOpenSettings,
   onOpenWallet,
   completedJobsCount,
   showcasedBadgeIds,
-  onUpdateShowcase
+  onUpdateShowcase,
+  onOpenModerator,
 }: any) {
   const [cvDownloaded, setCvDownloaded] = useState(false);
   const [selectedBadge, setSelectedBadge] = useState<any>(null);
   const [isEditingShowcase, setIsEditingShowcase] = useState(false);
-  const [tempShowcase, setTempShowcase] = useState<number[]>(showcasedBadgeIds);
+
+  const isAdmin = (user.email || "").toLowerCase() === "admin@isimhazir.com" || user.role === "admin";
+  const userUnlockedIds: number[] = Array.isArray(user.unlockedBadgeIds) ? user.unlockedBadgeIds : [];
+
+  const badgesView = ALL_BADGES.map((b) => ({
+    ...b,
+    unlocked: userUnlockedIds.includes(b.id),
+  }));
+  const unlockedIds = badgesView.filter((b) => b.unlocked).map((b) => b.id);
+  const effectiveShowcase: number[] = showcasedBadgeIds.filter((id: number) => unlockedIds.includes(id));
+  const renderedShowcase = badgesView.filter((b) => effectiveShowcase.includes(b.id));
+
+  const [tempShowcase, setTempShowcase] = useState<number[]>(effectiveShowcase);
 
   const handleDownloadCV = () => {
     setCvDownloaded(true);
@@ -1819,20 +2865,17 @@ function WorkerProfileScreen({
   };
 
   const achievements: { emoji: string; label: string }[] = [];
-  if (!isNewUser) {
-    if (completedJobsCount >= 1) achievements.push({ emoji: "🎉", label: "İlk Görev Tamamlandı" });
-    if (completedJobsCount >= 3) achievements.push({ emoji: "🌟", label: "3+ Tamamlanan Görev" });
-    if (completedJobsCount >= 5) achievements.push({ emoji: "🌟", label: "5+ Başarılı Görev" });
-    achievements.push({ emoji: "⚡", label: "Hızlı Yanıt Veren" });
+  if (unlockedIds.length > 0 || !isNewUser) {
+    if (completedJobsCount >= 1 || unlockedIds.includes(16)) achievements.push({ emoji: "🎉", label: "İlk Görev Tamamlandı" });
+    if (completedJobsCount >= 3 || unlockedIds.length >= 5) achievements.push({ emoji: "🌟", label: `${unlockedIds.length} Rozet Kazanıldı` });
+    if (unlockedIds.includes(1)) achievements.push({ emoji: "⚡", label: "Hızlı Yanıt Veren" });
   }
 
   const toggleTempBadge = (id: number) => {
     if (tempShowcase.includes(id)) {
       setTempShowcase(tempShowcase.filter((bId) => bId !== id));
-    } else {
-      if (tempShowcase.length < 5) {
-        setTempShowcase([...tempShowcase, id]);
-      }
+    } else if (tempShowcase.length < 5) {
+      setTempShowcase([...tempShowcase, id]);
     }
   };
 
@@ -1840,8 +2883,6 @@ function WorkerProfileScreen({
     onUpdateShowcase(tempShowcase);
     setIsEditingShowcase(false);
   };
-
-  const renderedShowcase = ALL_BADGES.filter(b => showcasedBadgeIds.includes(b.id));
 
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
@@ -1853,10 +2894,13 @@ function WorkerProfileScreen({
             <button
               onClick={onOpenWallet}
               title="Cüzdanım"
-              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border"
+              className="px-2.5 h-9 rounded-full flex items-center gap-1.5 cursor-pointer border"
               style={{ background: COLORS.white, borderColor: COLORS.border }}
             >
-              <Wallet size={16} color={COLORS.success} />
+              <Wallet size={15} color={COLORS.success} />
+              <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 11, color: COLORS.success }}>
+                {(user.balance || 0).toLocaleString("tr-TR")} ₺
+              </span>
             </button>
             <button
               onClick={onOpenSettings}
@@ -1870,42 +2914,64 @@ function WorkerProfileScreen({
         </div>
 
         <div className="flex flex-col items-center mt-4 px-6">
-          <Avatar
-            name={user.name}
-            photo={user.avatar}
-            size={96}
-            fontSize={32}
-            onPick={(file) => readFileAsBase64(file).then(onChangeAvatar)}
-          />
-          <div className="mt-3" style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 18, color: COLORS.secondary }}>
-            {user.name}
+          <Avatar name={user.name} photo={user.avatar} size={96} fontSize={32} onPick={onPickAvatar} />
+          <div className="mt-3 flex items-center gap-1.5">
+            <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 18, color: COLORS.secondary }}>{user.name}</span>
+            {isAdmin && (
+              <span className="px-2 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.12)", color: "#EF4444", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}>
+                YÖNETİCİ
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1 mt-1" style={{ color: COLORS.muted }}>
             <MapPin size={13} />
-            <span style={{ fontFamily: "Poppins", fontSize: 12 }}>İstanbul, Türkiye</span>
+            <span style={{ fontFamily: "Poppins", fontSize: 12 }}>Türkiye</span>
           </div>
-          {isNewUser ? (
+          {isNewUser && unlockedIds.length === 0 ? (
             <div style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 12, color: COLORS.textLight, marginTop: 4 }}>Henüz değerlendirme yok</div>
           ) : (
             <div className="flex items-center gap-1 mt-1">
               <Star size={14} color={COLORS.accent} fill={COLORS.accent} />
               <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>
-                4.9 <span style={{ fontWeight: 400, color: COLORS.textLight }}>(56)</span>
+                4.9 <span style={{ fontWeight: 400, color: COLORS.textLight }}>({unlockedIds.length * 4 + 12})</span>
               </span>
             </div>
           )}
-          <div className="flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-full" style={{ background: "rgba(16,185,129,0.15)" }}>
-            <BadgeCheck size={14} color={COLORS.success} />
-            <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.success }}>Doğrulanmış Hesap</span>
-          </div>
+
+          {user.verified ? (
+            <div className="flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-full" style={{ background: "rgba(16,185,129,0.15)" }}>
+              <BadgeCheck size={14} color={COLORS.success} />
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.success }}>Doğrulanmış Hesap</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-full" style={{ background: "rgba(148,163,184,0.15)" }}>
+              <Shield size={14} color={COLORS.muted} />
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.muted }}>Standart Hesap</span>
+            </div>
+          )}
+
+          {isAdmin && (
+            <button
+              onClick={onOpenModerator}
+              className="mt-4 w-full py-3 rounded-xl flex items-center justify-center gap-2 cursor-pointer border"
+              style={{ background: "rgba(239,68,68,0.08)", borderColor: "#FCA5A5", color: "#EF4444", fontFamily: "Poppins", fontWeight: 600, fontSize: 13 }}
+            >
+              <ShieldAlert size={16} /> Yönetici &amp; Rozet Kontrol Merkezi
+            </button>
+          )}
         </div>
 
-        {/* 20 Rozetli Vitrin Bölümü */}
+        {/* Rozet Vitrini */}
         <div className="px-6 mt-5">
           <div className="flex items-center justify-between mb-2">
-            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Rozet Vitrini</div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>
+              Rozet Vitrini <span style={{ fontSize: 11, color: COLORS.muted, fontWeight: 500 }}>({unlockedIds.length}/20 Açık)</span>
+            </div>
             <button
-              onClick={() => { setTempShowcase(showcasedBadgeIds); setIsEditingShowcase(true); }}
+              onClick={() => {
+                setTempShowcase(effectiveShowcase);
+                setIsEditingShowcase(true);
+              }}
               className="cursor-pointer"
               style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.primary }}
             >
@@ -1913,46 +2979,58 @@ function WorkerProfileScreen({
             </button>
           </div>
 
-          <div className="flex gap-3 overflow-x-auto no-scrollbar py-1">
-            {renderedShowcase.length === 0 && (
-              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.textLight, padding: "8px 0" }}>
-                Vitrinde henüz rozet yok. Düzenle diyerek seçebilirsin.
-              </span>
-            )}
-            {renderedShowcase.map((badge) => {
-              const Icon = badge.icon;
-              return (
-                <button
-                  key={badge.id}
-                  onClick={() => setSelectedBadge(badge)}
-                  className="flex flex-col items-center gap-1.5 flex-shrink-0 cursor-pointer relative"
-                  style={{ width: 64 }}
+          {renderedShowcase.length === 0 ? (
+            unlockedIds.length === 0 ? (
+              <div
+                className="flex items-center gap-3 rounded-2xl p-4 border"
+                style={{ background: COLORS.white, borderColor: COLORS.border, borderStyle: "dashed" }}
+              >
+                <div
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
+                  style={{ background: "linear-gradient(135deg, #93C5FD, #2563EB)", boxShadow: "0 4px 12px rgba(37,99,235,0.25)" }}
                 >
-                  <div
-                    className="w-14 h-14 rounded-2xl flex items-center justify-center relative"
-                    style={{
-                      background: badge.unlocked ? badge.gradient : COLORS.border,
-                      boxShadow: badge.unlocked ? "0 4px 12px rgba(0,0,0,0.12)" : "none",
-                      opacity: badge.unlocked ? 1 : 0.6,
-                    }}
-                  >
-                    <Icon size={24} color="#FFFFFF" strokeWidth={2} />
-                    {!badge.unlocked && (
-                      <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: COLORS.secondary }}>
-                        <Lock size={10} color="#FFFFFF" />
-                      </span>
-                    )}
+                  <Sparkle size={22} color="#FFFFFF" strokeWidth={2} />
+                </div>
+                <div>
+                  <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.secondary }}>Henüz rozet kazanmadın</div>
+                  <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.muted, marginTop: 2, lineHeight: 1.5 }}>
+                    İlk görevini tamamladıkça veya yönetici tanımladığında rozetlerin burada görünecek.
                   </div>
-                  <span className="text-center truncate w-full" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 9, color: COLORS.muted }}>
-                    {badge.title}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+              </div>
+            ) : (
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.textLight, padding: "8px 0", display: "block" }}>
+                {unlockedIds.length} kazanılmış rozetin var. &quot;Vitrini Düzenle&quot; diyerek sergileyebilirsin.
+              </span>
+            )
+          ) : (
+            <div className="flex gap-3 overflow-x-auto no-scrollbar py-1">
+              {renderedShowcase.map((badge) => {
+                const Icon = badge.icon;
+                return (
+                  <button
+                    key={badge.id}
+                    onClick={() => setSelectedBadge(badge)}
+                    className="flex flex-col items-center gap-1.5 flex-shrink-0 cursor-pointer relative"
+                    style={{ width: 64 }}
+                  >
+                    <div
+                      className="w-14 h-14 rounded-2xl flex items-center justify-center relative"
+                      style={{ background: badge.gradient, boxShadow: "0 4px 12px rgba(0,0,0,0.12)" }}
+                    >
+                      <Icon size={24} color="#FFFFFF" strokeWidth={2} />
+                    </div>
+                    <span className="text-center truncate w-full" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 9, color: COLORS.muted }}>
+                      {badge.title}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {!isNewUser && (
+        {achievements.length > 0 && (
           <div className="px-6 mt-5">
             <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Başarı Kartı</div>
             <div className="flex flex-wrap gap-2 mt-3">
@@ -1982,7 +3060,7 @@ function WorkerProfileScreen({
           <div className="flex items-center gap-2 mt-2">
             <Award size={15} color={COLORS.primary} />
             <span style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 12, color: COLORS.muted }}>
-              {isNewUser ? "Henüz deneyim eklenmedi" : "5 Yıl"}
+              {isNewUser && unlockedIds.length === 0 ? "Henüz deneyim eklenmedi" : "Aktif Saha & Hizmet Deneyimi"}
             </span>
           </div>
         </div>
@@ -2007,7 +3085,7 @@ function WorkerProfileScreen({
             ))}
             {skills.length === 0 && (
               <span style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.textLight }}>
-                Henüz sektörel yetenek eklenmedi. {"\"Profili Düzenle\"den seçebilirsin."}
+                Henüz sektörel yetenek eklenmedi. &quot;Profili Düzenle&quot;den seçebilirsin.
               </span>
             )}
           </div>
@@ -2065,18 +3143,18 @@ function WorkerProfileScreen({
               </button>
             </div>
             <div className="mb-4 flex-shrink-0" style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>
-              Profilinde öne çıkarmak istediğin en fazla 5 rozeti seç. <strong style={{ color: COLORS.primary }}>({tempShowcase.length}/5)</strong>
+              Profilinde öne çıkarmak istediğin en fazla 5 kazanılmış rozeti seç. <strong style={{ color: COLORS.primary }}>({tempShowcase.length}/5)</strong>
             </div>
 
             <div className="flex-1 overflow-y-auto no-scrollbar grid grid-cols-3 gap-3 pb-4">
-              {ALL_BADGES.map((badge) => {
+              {badgesView.map((badge) => {
                 const Icon = badge.icon;
                 const isSelected = tempShowcase.includes(badge.id);
-                const isDisabled = !isSelected && tempShowcase.length >= 5;
+                const isDisabled = badge.unlocked && !isSelected && tempShowcase.length >= 5;
                 return (
                   <button
                     key={badge.id}
-                    onClick={() => toggleTempBadge(badge.id)}
+                    onClick={() => (badge.unlocked ? toggleTempBadge(badge.id) : setSelectedBadge(badge))}
                     disabled={isDisabled}
                     className="p-3 rounded-2xl flex flex-col items-center gap-2 border text-center cursor-pointer transition relative"
                     style={{
@@ -2090,11 +3168,11 @@ function WorkerProfileScreen({
                         <CheckCircle2 size={12} color="#FFFFFF" />
                       </div>
                     )}
-                    <div className="w-12 h-12 rounded-xl flex items-center justify-center relative" style={{ background: badge.unlocked ? badge.gradient : COLORS.border, opacity: badge.unlocked ? 1 : 0.6 }}>
+                    <div className="w-12 h-12 rounded-xl flex items-center justify-center relative" style={{ background: badge.unlocked ? badge.gradient : COLORS.border, opacity: badge.unlocked ? 1 : 0.5 }}>
                       <Icon size={22} color="#FFFFFF" />
                       {!badge.unlocked && (
                         <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center" style={{ background: COLORS.secondary }}>
-                          <Lock size={8} color="#FFFFFF" />
+                          <Lock size={8} color={COLORS.bg} />
                         </span>
                       )}
                     </div>
@@ -2134,7 +3212,7 @@ function WorkerProfileScreen({
               {React.createElement(selectedBadge.icon, { size: 36, color: "#FFFFFF", strokeWidth: 2 })}
               {!selectedBadge.unlocked && (
                 <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center" style={{ background: COLORS.secondary }}>
-                  <Lock size={12} color="#FFFFFF" />
+                  <Lock size={12} color={COLORS.bg} />
                 </span>
               )}
             </div>
@@ -2153,7 +3231,7 @@ function WorkerProfileScreen({
         </div>
       )}
 
-      <BottomNav active="profile" onNavigate={onNavigate} />
+      <BottomNav active="profile" onNavigate={onNavigate} unreadCount={unreadCount} />
     </div>
   );
 }
@@ -2173,17 +3251,10 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-const PENDING_APPLICATIONS = [
-  { id: 1, title: "Garson", company: "İstanbul Catering", date: "Başvuru: 20 Mayıs 2024", status: "İnceleniyor" },
-  { id: 2, title: "Motorlu Kurye", company: "Marmara Lojistik", date: "Başvuru: 22 Mayıs 2024", status: "Kabul Edildi" },
-  { id: 3, title: "Kasiyer", company: "Merkez Market", date: "Başvuru: 24 Mayıs 2024", status: "İnceleniyor" },
-  { id: 4, title: "Fuar Hostu / İngilizce Bilen Karşılama", company: "İstanbul Fuar Merkezi", date: "Başvuru: 25 Mayıs 2024", status: "Görüşmeye Çağrıldı" },
-];
-
 const PAST_JOBS = [
-  { id: 1, title: "Temizlik Görevlisi", company: "Ege Temizlik", date: "12 Mayıs 2024" },
-  { id: 2, title: "Garson", company: "Akdeniz Otelcilik", date: "3 Mayıs 2024" },
-  { id: 3, title: "Depo Elemanı", company: "Bursa Organizasyon", date: "28 Nisan 2024" },
+  { id: 1, title: "Temizlik Görevlisi", company: "Ege Temizlik", date: "2 Kasım 2026" },
+  { id: 2, title: "Garson", company: "Akdeniz Otelcilik", date: "24 Ekim 2026" },
+  { id: 3, title: "Depo Elemanı", company: "Bursa Organizasyon", date: "15 Ekim 2026" },
 ];
 
 function RatingModal({ job, onClose, onSubmit }: any) {
@@ -2245,11 +3316,24 @@ function RatingModal({ job, onClose, onSubmit }: any) {
   );
 }
 
-function ApplicationsScreen({ onNavigate, jobRatings, onRateJob, favorites, onToggleFavorite, onOpenJob, onQuickApply, onAddToCalendar }: any) {
+function ApplicationsScreen({
+  jobs,
+  applications,
+  unreadCount,
+  onNavigate,
+  jobRatings,
+  onRateJob,
+  favorites,
+  onToggleFavorite,
+  onOpenJob,
+  onQuickApply,
+  onAddToCalendar,
+  isNewUser,
+}: any) {
   const [tab, setTab] = useState("pending");
   const [ratingTarget, setRatingTarget] = useState<any>(null);
-  const list = tab === "pending" ? PENDING_APPLICATIONS : PAST_JOBS;
-  const savedJobs = JOB_LISTINGS.filter((j) => favorites[j.id]);
+  const list: any[] = tab === "pending" ? applications : isNewUser ? [] : PAST_JOBS;
+  const savedJobs = jobs.filter((j: any) => favorites[j.id]);
 
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
@@ -2264,7 +3348,7 @@ function ApplicationsScreen({ onNavigate, jobRatings, onRateJob, favorites, onTo
           className="flex-1 py-2.5 rounded-xl cursor-pointer"
           style={{ background: tab === "pending" ? COLORS.primary : COLORS.white, color: tab === "pending" ? "#FFFFFF" : COLORS.muted, fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
         >
-          Bekleyen Başvurular
+          Bekleyen ({applications.length})
         </button>
         <button
           onClick={() => setTab("history")}
@@ -2295,10 +3379,22 @@ function ApplicationsScreen({ onNavigate, jobRatings, onRateJob, favorites, onTo
               </div>
             </div>
           ) : (
-            savedJobs.map((job) => (
+            savedJobs.map((job: any) => (
               <JobCard key={job.id} job={job} isFavorite={true} onToggleFavorite={onToggleFavorite} onOpen={() => onOpenJob(job)} onQuickApply={onQuickApply} />
             ))
           )
+        ) : list.length === 0 ? (
+          <div className="flex flex-col items-center text-center mt-8 px-4">
+            <div className="w-14 h-14 rounded-full flex items-center justify-center mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+              <Briefcase size={22} color={COLORS.textLight} />
+            </div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>
+              {tab === "pending" ? "Henüz aktif başvurun yok" : "Henüz tamamlanan işin yok"}
+            </div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.textLight, marginTop: 4, lineHeight: 1.5 }}>
+              {tab === "pending" ? "Ana sayfadaki ilanlara başvurduğunda burada listelenecek." : "Tamamladığın işler ve verdiğin puanlar burada listelenecek."}
+            </div>
+          </div>
         ) : (
           list.map((item: any) => (
             <div key={item.id} className="w-full rounded-2xl p-4 flex flex-col gap-1.5 mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
@@ -2344,7 +3440,7 @@ function ApplicationsScreen({ onNavigate, jobRatings, onRateJob, favorites, onTo
         )}
       </div>
 
-      <BottomNav active="jobs" onNavigate={onNavigate} />
+      <BottomNav active="jobs" onNavigate={onNavigate} unreadCount={unreadCount} />
 
       {ratingTarget && (
         <RatingModal
@@ -2360,74 +3456,75 @@ function ApplicationsScreen({ onNavigate, jobRatings, onRateJob, favorites, onTo
   );
 }
 
-const NOTIFICATIONS = [
-  {
-    id: 1,
-    icon: FileText,
-    iconColor: COLORS.primary,
-    iconBg: "rgba(37,99,235,0.12)",
-    title: "Yeni Başvuru Alındı",
-    desc: "Garson ilanına başvurunuz işverene iletildi.",
-    time: "10 dk önce",
-    action: { type: "applications" },
-  },
-  {
-    id: 2,
-    icon: MessageCircle,
-    iconColor: COLORS.accent,
-    iconBg: "rgba(249,115,22,0.12)",
-    title: "Yeni Mesajınız Var",
-    desc: "İstanbul Catering size bir mesaj gönderdi.",
-    time: "1 sa önce",
-    action: { type: "chat", company: "İstanbul Catering" },
-  },
-  {
-    id: 3,
-    icon: CheckCircle2,
-    iconColor: COLORS.success,
-    iconBg: "rgba(16,185,129,0.12)",
-    title: "İşe Alındınız",
-    desc: "Tebrikler! Marmara Lojistik sizi işe aldı.",
-    time: "Dün",
-    action: { type: "applications" },
-  },
-];
-
-function NotificationsScreen({ onNavigate, onOpenNotification }: any) {
+function NotificationsScreen({ notifications, unreadCount, onNavigate, onOpenNotification, onMarkAllRead }: any) {
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
       <StatusBar />
-      <div className="px-6 pt-3">
+      <div className="px-6 pt-3 flex items-center justify-between">
         <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 20, color: COLORS.secondary }}>Bildirimler</div>
+        {unreadCount > 0 && (
+          <button
+            onClick={onMarkAllRead}
+            className="cursor-pointer"
+            style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.primary }}
+          >
+            Tümünü Okundu İşaretle
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 mt-4 pb-24">
-        {NOTIFICATIONS.map((n) => {
-          const Icon = n.icon;
-          return (
-            <button
-              key={n.id}
-              onClick={() => onOpenNotification(n)}
-              className="w-full rounded-2xl p-3 flex items-start gap-3 mb-2 text-left cursor-pointer border"
-              style={{ background: COLORS.white, borderColor: COLORS.border }}
-            >
-              <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: n.iconBg }}>
-                <Icon size={18} color={n.iconColor} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>{n.title}</span>
-                  <span style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.textLight, flexShrink: 0 }}>{n.time}</span>
+        {notifications.length === 0 ? (
+          <div className="flex flex-col items-center text-center mt-10 px-4">
+            <div className="w-14 h-14 rounded-full flex items-center justify-center mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+              <Bell size={22} color={COLORS.textLight} />
+            </div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Henüz bildiriminiz yok</div>
+          </div>
+        ) : (
+          notifications.map((n: any) => {
+            const Icon = n.isSystem ? ShieldAlert : n.type === "chat" ? MessageCircle : n.title?.includes("İşe") ? CheckCircle2 : FileText;
+            const iconColor = n.isSystem ? "#EF4444" : n.type === "chat" ? COLORS.accent : n.title?.includes("İşe") ? COLORS.success : COLORS.primary;
+            const iconBg = n.isSystem ? "rgba(239,68,68,0.12)" : n.type === "chat" ? "rgba(249,115,22,0.12)" : n.title?.includes("İşe") ? "rgba(16,185,129,0.12)" : "rgba(37,99,235,0.12)";
+
+            return (
+              <button
+                key={n.id}
+                onClick={() => onOpenNotification(n)}
+                className="w-full rounded-2xl p-3.5 flex items-start gap-3 mb-2.5 text-left cursor-pointer border transition"
+                style={{
+                  background: COLORS.white,
+                  borderColor: n.unread ? COLORS.primary : COLORS.border,
+                  boxShadow: n.unread ? "0 2px 8px rgba(37,99,235,0.08)" : "none",
+                }}
+              >
+                <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: iconBg }}>
+                  <Icon size={18} color={iconColor} />
                 </div>
-                <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted, marginTop: 2 }}>{n.desc}</div>
-              </div>
-              <ChevronRight size={16} color={COLORS.border} className="flex-shrink-0 mt-1" />
-            </button>
-          );
-        })}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="truncate" style={{ fontFamily: "Poppins", fontWeight: n.unread ? 700 : 600, fontSize: 13, color: COLORS.secondary }}>
+                        {n.title}
+                      </span>
+                      {n.isSystem && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold flex-shrink-0" style={{ background: "rgba(239,68,68,0.12)", color: "#EF4444" }}>
+                          SİSTEM
+                        </span>
+                      )}
+                    </div>
+                    <span style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.textLight, flexShrink: 0 }}>{n.time}</span>
+                  </div>
+                  <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted, marginTop: 2, lineHeight: 1.5 }}>{n.desc}</div>
+                </div>
+                {n.unread && <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1.5" style={{ background: COLORS.primary }} />}
+              </button>
+            );
+          })
+        )}
       </div>
 
-      <BottomNav active="alerts" onNavigate={onNavigate} />
+      <BottomNav active="alerts" onNavigate={onNavigate} unreadCount={unreadCount} />
     </div>
   );
 }
@@ -2456,7 +3553,9 @@ function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: b
   );
 }
 
-function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onLogout, onSelectItem }: any) {
+function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onLogout, onSelectItem, onOpenModerator }: any) {
+  const isAdmin = (user.email || "").toLowerCase() === "admin@isimhazir.com" || user.role === "admin";
+
   return (
     <div className="w-full h-full flex flex-col" style={{ background: COLORS.bg }}>
       <StatusBar />
@@ -2470,10 +3569,32 @@ function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onLogout, 
       <div className="flex-1 overflow-y-auto px-6 pb-10">
         <div className="flex flex-col items-center mt-2">
           <Avatar name={user.name} photo={user.avatar} size={80} fontSize={26} />
-          <div className="mt-3" style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 16, color: COLORS.secondary }}>
-            {user.name}
+          <div className="mt-3 flex items-center gap-1.5">
+            <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 16, color: COLORS.secondary }}>{user.name}</span>
+            {isAdmin && (
+              <span className="px-2 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.12)", color: "#EF4444", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}>
+                YÖNETİCİ
+              </span>
+            )}
           </div>
         </div>
+
+        {isAdmin && (
+          <button
+            onClick={onOpenModerator}
+            className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl mt-5 cursor-pointer border"
+            style={{ background: "rgba(239,68,68,0.08)", borderColor: "#FCA5A5" }}
+          >
+            <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "rgba(239,68,68,0.15)" }}>
+              <ShieldAlert size={16} color="#EF4444" />
+            </div>
+            <div className="flex-1 text-left">
+              <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: "#EF4444" }}>Yönetici Kontrol Merkezi</div>
+              <div style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>Tüm hesapları, rozetleri ve bildirimleri yönet</div>
+            </div>
+            <ChevronRight size={16} color="#FCA5A5" />
+          </button>
+        )}
 
         <div className="mt-6 rounded-2xl overflow-hidden border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
           <div className="flex items-center justify-between px-4 py-3.5">
@@ -2551,7 +3672,7 @@ const fieldStyle: React.CSSProperties = {
 };
 const fieldLabelStyle: React.CSSProperties = { fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary, marginBottom: 6 };
 
-function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, onChangeAvatar, onBack }: any) {
+function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, onPickAvatar, onBack }: any) {
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone);
@@ -2559,9 +3680,11 @@ function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, onChange
   const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
-    onUpdateUser({ name: name.trim() || user.name, email, phone, bio });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2200);
+    const ok = onUpdateUser({ name: name.trim() || user.name, email, phone, bio });
+    if (ok) {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2200);
+    }
   };
 
   return (
@@ -2571,13 +3694,7 @@ function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, onChange
 
       <div className="flex-1 overflow-y-auto px-6 mt-5 pb-10">
         <div className="flex flex-col items-center mb-6">
-          <Avatar
-            name={user.name}
-            photo={user.avatar}
-            size={88}
-            fontSize={30}
-            onPick={(file) => readFileAsBase64(file).then(onChangeAvatar)}
-          />
+          <Avatar name={user.name} photo={user.avatar} size={88} fontSize={30} onPick={onPickAvatar} />
           <span className="mt-3" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.primary }}>
             Fotoğrafı Değiştir
           </span>
@@ -2843,14 +3960,25 @@ function Toast({ toast }: { toast: { message: string; icon: React.ReactNode } | 
 export default function App() {
   const [screen, setScreen] = useState("splash");
   const [isDarkMode, setIsDarkMode] = useState(false);
-  const [user, setUser] = useState<{ name: string; email: string; phone: string; avatar: string | null; bio: string }>({
+  const [user, setUser] = useState<any>({
     name: "",
     email: "",
     phone: "",
+    role: "worker",
     avatar: null,
     bio: "",
+    skills: [],
+    unlockedBadgeIds: [],
+    showcasedBadgeIds: [],
+    verified: false,
+    balance: 0,
   });
   const [skills, setSkills] = useState<string[]>([]);
+  const [showcasedBadgeIds, setShowcasedBadgeIds] = useState<number[]>([]);
+  const [jobs, setJobs] = useState<any[]>(DEFAULT_JOBS);
+  const [notifications, setNotifications] = useState<any[]>(DEFAULT_NOTIFICATIONS);
+  const [applications, setApplications] = useState<any[]>(DEFAULT_APPLICATIONS);
+
   const [activeJob, setActiveJob] = useState<any>(null);
   const [activeChat, setActiveChat] = useState<any>(null);
   const [jobRatings, setJobRatings] = useState<Record<number, { rating: number; review: string }>>({});
@@ -2858,45 +3986,70 @@ export default function App() {
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [toast, setToast] = useState<{ message: string; icon: React.ReactNode } | null>(null);
   const [showWallet, setShowWallet] = useState(false);
-  
-  // Rozet vitrini için saklanan state (başlangıçta açık olan birkaç rozet ID'si)
-  const [showcasedBadgeIds, setShowcasedBadgeIds] = useState<number[]>([1, 2, 3, 6, 16]);
+  const [showModeratorPanel, setShowModeratorPanel] = useState(false);
 
-  const isNewUser = skills.length === 0 && (!user.bio || user.bio.trim() === "");
+  const isNewUser =
+    skills.length === 0 &&
+    (!user.bio || user.bio.trim() === "") &&
+    (!Array.isArray(user.unlockedBadgeIds) || user.unlockedBadgeIds.length === 0);
+
+  const syncUserState = (record: any) => {
+    const norm = normalizeUserRecord(record);
+    setUser(norm);
+    setSkills(norm.skills);
+    setShowcasedBadgeIds(norm.showcasedBadgeIds);
+  };
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (window.localStorage.getItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
-    }
-    if (screen === "splash") {
-      const t = setTimeout(() => {
+    if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
+    setJobs(loadJobs());
+    setNotifications(loadNotifications());
+    setApplications(loadApplications());
+  }, []);
+
+  useEffect(() => {
+    if (screen !== "splash") return;
+    const t = setTimeout(() => {
+      try {
         const users = seedDefaultUser();
         const sessionEmail = getSession();
-        const restored = sessionEmail ? users.find((u: any) => u.email.toLowerCase() === sessionEmail.toLowerCase()) : null;
+        const restored = sessionEmail ? users.find((u: any) => (u.email || "").toLowerCase() === sessionEmail.toLowerCase()) : null;
         if (restored) {
-          setUser({ name: restored.name, email: restored.email, phone: restored.phone || "", avatar: restored.avatar || null, bio: restored.bio || "" });
-          setSkills(restored.skills || []);
+          syncUserState(restored);
           setScreen("workerHome");
         } else {
           setScreen("onboarding");
         }
-      }, 3000);
-      return () => clearTimeout(t);
-    }
+      } catch {
+        setScreen("onboarding");
+      }
+    }, 1800);
+    return () => clearTimeout(t);
   }, [screen]);
 
   useEffect(() => {
     if (toast) {
-      const t = setTimeout(() => setToast(null), 2200);
+      const t = setTimeout(() => setToast(null), 2400);
       return () => clearTimeout(t);
     }
   }, [toast]);
 
   const showToast = (message: string, icon: React.ReactNode = null) => setToast({ message, icon });
 
+  // Aktif kullanıcıya ait bildirimler
+  const userNotifications = notifications.filter(
+    (n) => n.targetEmail === "all" || (user.email && n.targetEmail === user.email.toLowerCase())
+  );
+  const unreadNotifCount = userNotifications.filter((n) => n.unread).length;
+
+  // Aktif kullanıcıya ait başvurular
+  const userApplications = applications.filter(
+    (a) => user.email && (a.userEmail || "").toLowerCase() === user.email.toLowerCase()
+  );
+
   const toggleDarkMode = (val: boolean) => {
     setIsDarkMode(val);
-    if (typeof window !== "undefined") window.localStorage.setItem(THEME_STORAGE_KEY, val ? "dark" : "light");
+    safeSetItem(THEME_STORAGE_KEY, val ? "dark" : "light");
   };
 
   const openJob = (job: any) => {
@@ -2910,17 +4063,14 @@ export default function App() {
   };
 
   const toggleFavorite = (jobId: number) => {
+    const isFav = !!favorites[jobId];
     setFavorites((prev) => {
       const next = { ...prev };
-      if (next[jobId]) {
-        delete next[jobId];
-        showToast("Kaydedilenlerden çıkarıldı");
-      } else {
-        next[jobId] = true;
-        showToast("İlan kaydedildi", <Heart size={14} color="#FFFFFF" fill="#FFFFFF" />);
-      }
+      if (isFav) delete next[jobId];
+      else next[jobId] = true;
       return next;
     });
+    showToast(isFav ? "Kaydedilenlerden çıkarıldı" : "İlan kaydedildi", !isFav ? <Heart size={14} color="#FFFFFF" fill="#FFFFFF" /> : null);
   };
 
   const messageEmployer = (job: any) => {
@@ -2936,10 +4086,83 @@ export default function App() {
     openChat(chat);
   };
 
-  const quickApply = (job: any) => {
+  const submitJobApplication = (job: any) => {
+    if (!job) return;
+    const already = userApplications.some((a) => a.jobId === job.id);
+    if (!already && user.email) {
+      const newApp = {
+        id: Date.now(),
+        jobId: job.id,
+        userEmail: user.email.toLowerCase(),
+        title: job.title,
+        company: job.company,
+        date: "Başvuru: Bugün",
+        status: "İnceleniyor",
+      };
+      const nextApps = [newApp, ...applications];
+      setApplications(nextApps);
+      saveApplications(nextApps);
+
+      const newNotif = {
+        id: Date.now() + 1,
+        type: "applications",
+        title: "Başvurunuz İletildi",
+        desc: `${job.company} - ${job.title} ilanına başvurunuz alındı.`,
+        time: "Şimdi",
+        targetEmail: user.email.toLowerCase(),
+        unread: true,
+        isSystem: false,
+      };
+      const nextNotifs = [newNotif, ...notifications];
+      setNotifications(nextNotifs);
+      saveNotifications(nextNotifs);
+    }
     setActiveJob(job);
     setScreen("applicationSuccess");
     showToast("Başvurunuz gönderildi", <CheckCircle2 size={14} color="#FFFFFF" />);
+  };
+
+  const sendSystemNotification = (title: string, desc: string, targetEmail: string) => {
+    const newNotif = {
+      id: Date.now(),
+      type: "system",
+      title,
+      desc,
+      time: "Şimdi",
+      targetEmail: targetEmail || "all",
+      unread: true,
+      isSystem: true,
+    };
+    const next = [newNotif, ...notifications];
+    setNotifications(next);
+    saveNotifications(next);
+    showToast("Bildirim başarıyla yayınlandı!", <Bell size={14} color="#FFFFFF" />);
+  };
+
+  const markAllNotificationsRead = () => {
+    const next = notifications.map((n) => {
+      if (n.targetEmail === "all" || (user.email && n.targetEmail === user.email.toLowerCase())) {
+        return { ...n, unread: false };
+      }
+      return n;
+    });
+    setNotifications(next);
+    saveNotifications(next);
+    showToast("Tüm bildirimler okundu işaretlendi", <CheckCircle2 size={14} color="#FFFFFF" />);
+  };
+
+  const handleAddJob = (newJob: any) => {
+    const next = [newJob, ...jobs];
+    setJobs(next);
+    saveJobs(next);
+    showToast("Yeni iş ilanı yayına alındı!", <CheckCircle2 size={14} color="#FFFFFF" />);
+  };
+
+  const handleDeleteJob = (jobId: number) => {
+    const next = jobs.filter((j) => j.id !== jobId);
+    setJobs(next);
+    saveJobs(next);
+    showToast("İlan silindi", <Trash2 size={14} color="#FFFFFF" />);
   };
 
   const rateJob = (jobId: number, data: { rating: number; review: string }) => {
@@ -2949,7 +4172,7 @@ export default function App() {
 
   const addSearchHistory = (q: string) => {
     setSearchHistory((prev) => {
-      const filtered = prev.filter((x) => x.toLowerCase() !== q.toLowerCase());
+      const filtered = prev.filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"));
       return [q, ...filtered].slice(0, 5);
     });
   };
@@ -2959,54 +4182,115 @@ export default function App() {
   };
 
   const toggleSkill = (skill: string) => {
-    setSkills((prev) => {
-      const next = prev.includes(skill) ? prev.filter((s) => s !== skill) : [...prev, skill];
-      if (user.email) updateUserRecord(user.email, { skills: next });
-      return next;
-    });
+    const next = skills.includes(skill) ? skills.filter((s) => s !== skill) : [...skills, skill];
+    setSkills(next);
+    setUser((prev: any) => ({ ...prev, skills: next }));
+    if (user.email) updateUserRecord(user.email, { skills: next });
   };
 
-  const updateUser = (patch: Partial<typeof user>) => {
-    setUser((prev) => {
-      const next = { ...prev, ...patch };
-      if (prev.email) {
-        updateUserRecord(prev.email, next);
-        if (next.email && next.email.toLowerCase() !== prev.email.toLowerCase()) {
-          persistSession(next.email);
+  const updateShowcaseIds = (ids: number[]) => {
+    setShowcasedBadgeIds(ids);
+    setUser((prev: any) => ({ ...prev, showcasedBadgeIds: ids }));
+    if (user.email) updateUserRecord(user.email, { showcasedBadgeIds: ids });
+    showToast("Rozet vitrini güncellendi", <CheckCircle2 size={14} color="#FFFFFF" />);
+  };
+
+  const withdrawUserBalance = () => {
+    setUser((prev: any) => ({ ...prev, balance: 0 }));
+    if (user.email) updateUserRecord(user.email, { balance: 0 });
+  };
+
+  const updateUser = (patch: any): boolean => {
+    const prevEmail = user.email;
+    let nextEmail = prevEmail;
+
+    if (patch.email !== undefined) {
+      const candidate = patch.email.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(candidate)) {
+        showToast("Geçerli bir e-posta adresi girin", <X size={14} color="#FFFFFF" />);
+        return false;
+      }
+      if (candidate !== prevEmail.toLowerCase()) {
+        const taken = loadUsers().some((u: any) => (u.email || "").toLowerCase() === candidate);
+        if (taken) {
+          showToast("Bu e-posta başka bir hesapta kullanılıyor", <X size={14} color="#FFFFFF" />);
+          return false;
         }
       }
-      return next;
-    });
-    showToast("Profil güncellendi", <CheckCircle2 size={14} color="#FFFFFF" />);
+      nextEmail = candidate;
+    }
+
+    const nextRole = nextEmail === "admin@isimhazir.com" ? "admin" : (user.role || "worker");
+    const next = normalizeUserRecord({ ...user, ...patch, email: nextEmail, role: nextRole });
+    syncUserState(next);
+
+    let persisted = true;
+    if (prevEmail) {
+      persisted = updateUserRecord(prevEmail, next);
+      if (nextEmail.toLowerCase() !== prevEmail.toLowerCase()) persistSession(nextEmail);
+    }
+
+    showToast(
+      persisted ? "Profil güncellendi" : "Profil güncellendi (oturum içi)",
+      <CheckCircle2 size={14} color="#FFFFFF" />
+    );
+    return true;
   };
 
   const handleAuthSuccess = (record: any) => {
-    setUser({ name: record.name, email: record.email, phone: record.phone || "", avatar: record.avatar || null, bio: record.bio || "" });
-    setSkills(record.skills || []);
-    persistSession(record.email);
+    const freshUsers = seedDefaultUser();
+    const latest = freshUsers.find((u: any) => u.email.toLowerCase() === record.email.toLowerCase()) || record;
+    syncUserState(latest);
+    persistSession(latest.email);
     setScreen("workerHome");
-    showToast(`Hoş geldin, ${record.name.split(" ")[0]}!`, <CheckCircle2 size={14} color="#FFFFFF" />);
+    showToast(`Hoş geldin, ${(latest.name || "").split(" ")[0]}!`, <CheckCircle2 size={14} color="#FFFFFF" />);
   };
 
   const changeAvatar = (base64: string) => {
-    setUser((prev) => {
-      const next = { ...prev, avatar: base64 };
-      if (prev.email) updateUserRecord(prev.email, { avatar: base64 });
-      return next;
-    });
-    showToast("Profil fotoğrafı güncellendi", <CheckCircle2 size={14} color="#FFFFFF" />);
+    setUser((prev: any) => ({ ...prev, avatar: base64 }));
+    const persisted = user.email ? updateUserRecord(user.email, { avatar: base64 }) : true;
+    showToast(
+      persisted ? "Profil fotoğrafı güncellendi" : "Fotoğraf güncellendi (depolama kotası dolu)",
+      <CheckCircle2 size={14} color="#FFFFFF" />
+    );
+  };
+
+  const handleAvatarFile = (file: File) => {
+    readFileAsBase64(file)
+      .then(changeAvatar)
+      .catch(() => showToast("Fotoğraf okunamadı", <X size={14} color="#FFFFFF" />));
   };
 
   const logout = () => {
     clearSession();
     setActiveJob(null);
     setActiveChat(null);
-    setUser({ name: "", email: "", phone: "", avatar: null, bio: "" });
+    setFavorites({});
+    setJobRatings({});
+    setSearchHistory([]);
+    setUser({
+      name: "",
+      email: "",
+      phone: "",
+      role: "worker",
+      avatar: null,
+      bio: "",
+      skills: [],
+      unlockedBadgeIds: [],
+      showcasedBadgeIds: [],
+      verified: false,
+      balance: 0,
+    });
     setSkills([]);
+    setShowcasedBadgeIds([]);
     setScreen("login");
   };
 
   const navigate = (key: string) => {
+    if (user.email) {
+      const fresh = loadUsers().find((u) => u.email.toLowerCase() === user.email.toLowerCase());
+      if (fresh) syncUserState(fresh);
+    }
     if (key === "home") setScreen("workerHome");
     if (key === "jobs") setScreen("applications");
     if (key === "chat") setScreen("messages");
@@ -3027,14 +4311,18 @@ export default function App() {
   };
 
   const openNotification = (n: any) => {
-    if (n.action?.type === "chat") {
-      const chat = MESSAGES.find((m) => m.name === n.action.company);
+    const next = notifications.map((item) => (item.id === n.id ? { ...item, unread: false } : item));
+    setNotifications(next);
+    saveNotifications(next);
+
+    if (n.type === "chat" && n.company) {
+      const chat = MESSAGES.find((m) => m.name === n.company);
       if (chat) {
         openChat(chat);
         return;
       }
     }
-    if (n.action?.type === "applications") {
+    if (n.type === "applications") {
       setScreen("applications");
     }
   };
@@ -3062,32 +4350,58 @@ export default function App() {
         {screen === "workerHome" && (
           <WorkerHomeScreen
             user={user}
+            jobs={jobs}
+            unreadCount={unreadNotifCount}
             onOpenJob={openJob}
             onNavigate={navigate}
             favorites={favorites}
             onToggleFavorite={toggleFavorite}
-            onQuickApply={quickApply}
+            onQuickApply={submitJobApplication}
             searchHistory={searchHistory}
             onAddSearchHistory={addSearchHistory}
+            onOpenModerator={() => setShowModeratorPanel(true)}
           />
         )}
         {screen === "jobDetail" && activeJob && (
-          <JobDetailScreen job={activeJob} onBack={() => setScreen("workerHome")} onApply={() => setScreen("applicationSuccess")} onMessage={() => messageEmployer(activeJob)} />
+          <JobDetailScreen
+            job={activeJob}
+            onBack={() => setScreen("workerHome")}
+            onApply={() => submitJobApplication(activeJob)}
+            onMessage={() => messageEmployer(activeJob)}
+          />
         )}
-        {screen === "applicationSuccess" && <ApplicationSuccessScreen onDone={() => setScreen("workerHome")} />}
-        {screen === "messages" && <MessagesScreen onNavigate={navigate} onOpenChat={openChat} />}
+        {screen === "applicationSuccess" && (
+          <ApplicationSuccessScreen
+            job={activeJob}
+            onDone={() => setScreen("workerHome")}
+            onGoApplications={() => setScreen("applications")}
+          />
+        )}
+        {screen === "messages" && <MessagesScreen onNavigate={navigate} onOpenChat={openChat} unreadCount={unreadNotifCount} />}
         {screen === "chatDetail" && activeChat && <ChatDetailScreen chat={activeChat} onBack={() => setScreen("messages")} />}
-        {screen === "notifications" && <NotificationsScreen onNavigate={navigate} onOpenNotification={openNotification} />}
+        {screen === "notifications" && (
+          <NotificationsScreen
+            notifications={userNotifications}
+            unreadCount={unreadNotifCount}
+            onNavigate={navigate}
+            onOpenNotification={openNotification}
+            onMarkAllRead={markAllNotificationsRead}
+          />
+        )}
         {screen === "applications" && (
           <ApplicationsScreen
+            jobs={jobs}
+            applications={userApplications}
+            unreadCount={unreadNotifCount}
             onNavigate={navigate}
             jobRatings={jobRatings}
             onRateJob={rateJob}
             favorites={favorites}
             onToggleFavorite={toggleFavorite}
             onOpenJob={openJob}
-            onQuickApply={quickApply}
+            onQuickApply={submitJobApplication}
             onAddToCalendar={addToCalendar}
+            isNewUser={isNewUser}
           />
         )}
         {screen === "profile" && (
@@ -3095,13 +4409,15 @@ export default function App() {
             user={user}
             skills={skills}
             isNewUser={isNewUser}
-            onChangeAvatar={changeAvatar}
+            unreadCount={unreadNotifCount}
+            onPickAvatar={handleAvatarFile}
             onNavigate={navigate}
             onOpenSettings={() => setScreen("settings")}
             onOpenWallet={() => setShowWallet(true)}
             completedJobsCount={isNewUser ? 0 : PAST_JOBS.length}
             showcasedBadgeIds={showcasedBadgeIds}
-            onUpdateShowcase={(ids: number[]) => setShowcasedBadgeIds(ids)}
+            onUpdateShowcase={updateShowcaseIds}
+            onOpenModerator={() => setShowModeratorPanel(true)}
           />
         )}
         {screen === "settings" && (
@@ -3112,17 +4428,45 @@ export default function App() {
             onBack={() => setScreen("profile")}
             onLogout={logout}
             onSelectItem={openSettingsItem}
+            onOpenModerator={() => setShowModeratorPanel(true)}
           />
         )}
         {screen === "settingsEditProfile" && (
-          <EditProfileScreen user={user} skills={skills} onToggleSkill={toggleSkill} onUpdateUser={updateUser} onChangeAvatar={changeAvatar} onBack={() => setScreen("settings")} />
+          <EditProfileScreen
+            user={user}
+            skills={skills}
+            onToggleSkill={toggleSkill}
+            onUpdateUser={updateUser}
+            onPickAvatar={handleAvatarFile}
+            onBack={() => setScreen("settings")}
+          />
         )}
         {screen === "settingsIdentity" && <IdentityVerificationScreen onBack={() => setScreen("settings")} />}
         {screen === "settingsPayment" && <PaymentMethodsScreen onBack={() => setScreen("settings")} />}
         {screen === "settingsLangNotif" && <LanguageNotificationScreen onBack={() => setScreen("settings")} />}
         {screen === "settingsSupport" && <SupportCenterScreen onBack={() => setScreen("settings")} />}
 
-        {showWallet && <WalletModal onClose={() => setShowWallet(false)} showToast={showToast} />}
+        {showWallet && (
+          <WalletModal
+            user={user}
+            onClose={() => setShowWallet(false)}
+            onWithdrawBalance={withdrawUserBalance}
+            showToast={showToast}
+          />
+        )}
+
+        {showModeratorPanel && (
+          <ModeratorPanelModal
+            currentUser={user}
+            onClose={() => setShowModeratorPanel(false)}
+            onSyncCurrentUser={syncUserState}
+            onSendSystemNotification={sendSystemNotification}
+            jobs={jobs}
+            onAddJob={handleAddJob}
+            onDeleteJob={handleDeleteJob}
+            showToast={showToast}
+          />
+        )}
 
         <Toast toast={toast} />
       </div>
