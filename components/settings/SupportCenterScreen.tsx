@@ -5,7 +5,7 @@ import { StatusBar } from "@/components/ui/StatusBar";
 
 export function SupportCenterScreen({ onBack }: { onBack: () => void }) {
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.bg }}>
+    <div className="w-full h-full flex flex-col md:px-24" style={{ background: COLORS.bg }}>
       <StatusBar />
       <SubScreenHeader title="Destek Merkezi" onBack={onBack} />
       <div className="flex-1 overflow-y-auto px-6 mt-5 pb-10">

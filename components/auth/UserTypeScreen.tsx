@@ -6,7 +6,7 @@ import { StatusBar } from "@/components/ui/StatusBar";
 export function UserTypeScreen({ onPickWorker }: { onPickWorker: () => void }) {
   const [selected, setSelected] = useState("worker");
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
+    <div className="w-full h-full flex flex-col overflow-y-auto md:px-40" style={{ background: COLORS.white }}>
       <StatusBar />
       <div className="px-6 pt-4">
         <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 20, color: COLORS.secondary }}>Kullanıcı Tipi Seçimi</div>

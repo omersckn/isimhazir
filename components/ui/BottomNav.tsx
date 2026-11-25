@@ -12,7 +12,7 @@ export function BottomNav({ active, onNavigate, unreadCount = 0 }: { active: str
   return (
     <div
       className="absolute bottom-0 left-0 right-0 flex justify-between px-3 py-2 border-t"
-      style={{ background: COLORS.white, borderColor: COLORS.border, zIndex: 40 }}
+      style={{ background: COLORS.white, borderColor: COLORS.border, zIndex: 40, paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}
     >
       {items.map((it) => {
         const isActive = active === it.key;

@@ -101,7 +101,7 @@ export function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
   };
 
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
+    <div className="w-full h-full flex flex-col overflow-y-auto md:px-40 [@media(max-height:640px)]:[&>*]:shrink-0" style={{ background: COLORS.white }}>
       <StatusBar />
       <div className="px-6 pt-5">
         <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 22, color: COLORS.secondary }}>Hoş Geldiniz!</div>
@@ -132,7 +132,7 @@ export function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
         </div>
       </div>
 
-      <div className="px-6 mt-5 flex-1 overflow-y-auto no-scrollbar">
+      <div className="px-6 mt-5 flex-1 overflow-y-auto no-scrollbar [@media(max-height:640px)]:flex-none [@media(max-height:640px)]:overflow-visible">
         <div className="flex flex-col gap-3">
           {mode === "signup" && (
             <div className="flex items-center gap-2 rounded-xl px-4 py-3 border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>

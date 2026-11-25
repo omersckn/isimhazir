@@ -453,7 +453,7 @@ export default function App() {
 
   return (
     <div
-      className={`w-full min-h-screen flex items-center justify-center py-8 ${isDarkMode ? "dark" : ""}`}
+      className={`w-full h-dvh flex items-center justify-center md:p-6 ${isDarkMode ? "dark" : ""}`}
       style={{ background: isDarkMode ? "#020617" : "#E2E8F0" }}
     >
       <style>{`
@@ -464,8 +464,8 @@ export default function App() {
       `}</style>
 
       <div
-        className="relative overflow-hidden"
-        style={{ width: 375, height: 812, borderRadius: 44, border: "10px solid #111827", boxShadow: "0 30px 60px rgba(0,0,0,0.35)", background: COLORS.bg }}
+        className="relative w-full h-full overflow-hidden md:max-w-3xl md:rounded-3xl md:border md:shadow-xl"
+        style={{ background: COLORS.bg, borderColor: COLORS.border }}
       >
         {screen === "splash" && <SplashScreen />}
         {screen === "onboarding" && <OnboardingScreen onStart={() => setScreen("userType")} />}

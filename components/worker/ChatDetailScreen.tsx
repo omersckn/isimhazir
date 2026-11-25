@@ -68,13 +68,13 @@ export function ChatDetailScreen({ chat, onBack }: any) {
         )}
       </div>
 
-      <div className="flex-shrink-0 px-3 py-3 flex items-center gap-2 border-t" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+      <div className="flex-shrink-0 px-3 py-3 flex items-center gap-2 border-t" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}>
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && (e as any).keyCode !== 229 && send()}
           placeholder="Mesaj yaz..."
-          className="flex-1 rounded-full px-4 py-2.5 outline-none"
+          className="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none"
           style={{ background: COLORS.bg, fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary, border: "none" }}
         />
         <button onClick={send} className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer" style={{ background: COLORS.primary }}>

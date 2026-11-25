@@ -5,7 +5,7 @@ import { StatusBar } from "@/components/ui/StatusBar";
 
 export function IdentityVerificationScreen({ verified, onBack }: { verified: boolean; onBack: () => void }) {
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.bg }}>
+    <div className="w-full h-full flex flex-col md:px-24" style={{ background: COLORS.bg }}>
       <StatusBar />
       <SubScreenHeader title="Kimlik Doğrulama" onBack={onBack} />
       <div className="flex-1 flex flex-col items-center justify-center px-10" style={{ marginTop: -40 }}>

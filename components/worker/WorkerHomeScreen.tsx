@@ -77,6 +77,7 @@ export function WorkerHomeScreen({
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
       <StatusBar />
+      <div className="flex-1 min-h-0 flex flex-col [@media(max-height:640px)]:overflow-y-auto [@media(max-height:640px)]:[&>*]:shrink-0">
       <div className="px-6 pt-3 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-1.5">
@@ -251,7 +252,7 @@ export function WorkerHomeScreen({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 mt-2.5 pb-24">
+      <div className="flex-1 overflow-y-auto px-6 mt-2.5 pb-24 [@media(max-height:640px)]:flex-none [@media(max-height:640px)]:overflow-visible">
         {viewMode === "map" ? (
           <MapView jobs={filteredJobs} onOpenJob={onOpenJob} />
         ) : viewMode === "radar" ? (
@@ -267,7 +268,8 @@ export function WorkerHomeScreen({
             </div>
           </div>
         ) : (
-          filteredJobs.map((job: any) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
+          {filteredJobs.map((job: any) => (
             <JobCard
               key={job.id}
               job={job}
@@ -276,8 +278,11 @@ export function WorkerHomeScreen({
               onOpen={() => onOpenJob(job)}
               onQuickApply={onQuickApply}
             />
-          ))
+          ))}
+          </div>
         )}
+      </div>
+
       </div>
 
       <BottomNav active="home" onNavigate={onNavigate} unreadCount={unreadCount} />

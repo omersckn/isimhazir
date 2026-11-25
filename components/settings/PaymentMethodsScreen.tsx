@@ -20,7 +20,7 @@ export function PaymentMethodsScreen({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.bg }}>
+    <div className="w-full h-full flex flex-col md:px-24" style={{ background: COLORS.bg }}>
       <StatusBar />
       <SubScreenHeader title="Ödeme Yöntemleri" onBack={onBack} />
 

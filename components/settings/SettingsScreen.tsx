@@ -9,7 +9,7 @@ export function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onL
   const isAdmin = (user.email || "").toLowerCase() === "admin@isimhazir.com" || user.role === "admin";
 
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.bg }}>
+    <div className="w-full h-full flex flex-col md:px-24" style={{ background: COLORS.bg }}>
       <StatusBar />
       <div className="px-4 pt-1 flex items-center gap-3">
         <button onClick={onBack} className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer border" style={{ background: COLORS.white, borderColor: COLORS.border }}>

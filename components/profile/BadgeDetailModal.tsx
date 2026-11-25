@@ -13,7 +13,7 @@ export function BadgeDetailModal({
   return (
     <div className="absolute inset-0 flex items-center justify-center px-6" style={{ background: "rgba(0,0,0,0.65)", zIndex: 80 }} onClick={() => setSelectedBadge(null)}>
       <div
-        className="w-full rounded-3xl p-6 border text-center relative"
+        className="w-full max-w-sm rounded-3xl p-6 border text-center relative"
         style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }}
         onClick={(e) => e.stopPropagation()}
       >

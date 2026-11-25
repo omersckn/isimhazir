@@ -10,7 +10,7 @@ export function RatingModal({ job, onClose, onSubmit }: any) {
 
   return (
     <div className="absolute inset-0 flex items-center justify-center px-6" style={{ background: "rgba(0,0,0,0.6)", zIndex: 50 }}>
-      <div className="w-full rounded-2xl p-5 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+      <div className="w-full max-w-sm max-h-[90%] overflow-y-auto rounded-2xl p-5 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
         <div className="flex items-start justify-between mb-1">
           <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 15, color: COLORS.secondary, maxWidth: 230 }}>
             {job.company} şirketini değerlendirin

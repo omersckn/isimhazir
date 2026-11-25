@@ -20,8 +20,8 @@ export function ShowcaseEditModal({
   return (
     <div className="absolute inset-0 flex flex-col justify-end" style={{ background: "rgba(0,0,0,0.6)", zIndex: 70 }} onClick={() => setIsEditingShowcase(false)}>
       <div
-        className="rounded-t-3xl px-5 pt-4 pb-8 border-t flex flex-col"
-        style={{ background: COLORS.white, borderColor: COLORS.border, height: "85%" }}
+        className="max-w-md w-full mx-auto rounded-t-3xl px-5 pt-4 pb-8 border-t flex flex-col"
+        style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border, height: "85%" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="w-10 h-1.5 rounded-full mx-auto mb-4 flex-shrink-0" style={{ background: COLORS.border }} />

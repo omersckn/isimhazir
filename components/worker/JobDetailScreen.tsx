@@ -13,11 +13,11 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
   return (
     <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
       <div className="relative h-44 flex-shrink-0" style={{ background: "linear-gradient(135deg,#1E293B,#0F172A)" }}>
-        <StatusBar dark />
+        <StatusBar />
         <button
           onClick={onBack}
-          className="absolute top-12 left-4 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
-          style={{ background: "rgba(255,255,255,0.15)" }}
+          className="absolute left-4 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
+          style={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)", background: "rgba(255,255,255,0.15)" }}
         >
           <ArrowLeft size={18} color="#FFFFFF" />
         </button>
@@ -102,7 +102,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
         </div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 px-6 py-4 border-t flex gap-3" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+      <div className="absolute bottom-0 left-0 right-0 px-6 py-4 border-t flex gap-3" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}>
         <button
           onClick={onMessage}
           className="flex-1 py-3.5 rounded-xl border-2 cursor-pointer"

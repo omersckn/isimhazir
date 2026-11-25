@@ -4,7 +4,7 @@ import { StatusBar } from "@/components/ui/StatusBar";
 
 export function OnboardingScreen({ onStart }: { onStart: () => void }) {
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
+    <div className="w-full h-full flex flex-col overflow-y-auto md:px-40" style={{ background: COLORS.white }}>
       <StatusBar />
       <div className="flex-1 flex flex-col items-center justify-center px-8">
         <div className="w-44 h-44 rounded-3xl flex items-center justify-center mb-8" style={{ background: "rgba(37,99,235,0.1)" }}>

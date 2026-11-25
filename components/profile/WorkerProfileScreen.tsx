@@ -81,7 +81,7 @@ export function WorkerProfileScreen({
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
       <StatusBar />
-      <div className="flex-1 overflow-y-auto pb-24">
+      <div className="flex-1 overflow-y-auto pb-24 md:px-24">
         <div className="px-6 pt-3 flex items-center justify-between">
           <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 20, color: COLORS.secondary }}>Profil</div>
           <div className="flex items-center gap-2">

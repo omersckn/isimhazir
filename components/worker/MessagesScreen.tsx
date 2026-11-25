@@ -75,8 +75,8 @@ export function MessagesScreen({ onNavigate, onOpenChat, unreadCount }: any) {
                 </div>
                 <div className="flex items-center justify-between mt-0.5">
                   <span
-                    className="truncate"
-                    style={{ fontFamily: "Poppins", fontWeight: m.unread ? 600 : 400, fontSize: 12, color: m.unread ? COLORS.secondary : COLORS.muted, maxWidth: 200 }}
+                    className="truncate min-w-0"
+                    style={{ fontFamily: "Poppins", fontWeight: m.unread ? 600 : 400, fontSize: 12, color: m.unread ? COLORS.secondary : COLORS.muted }}
                   >
                     {m.preview}
                   </span>

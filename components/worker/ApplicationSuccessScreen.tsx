@@ -4,7 +4,7 @@ import { StatusBar } from "@/components/ui/StatusBar";
 
 export function ApplicationSuccessScreen({ job, onDone, onGoApplications }: { job?: any; onDone: () => void; onGoApplications: () => void }) {
   return (
-    <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
+    <div className="w-full h-full flex flex-col overflow-y-auto md:px-40" style={{ background: COLORS.white }}>
       <StatusBar />
       <div className="flex-1 flex flex-col items-center justify-center px-8">
         <div className="w-24 h-24 rounded-full flex items-center justify-center mb-6" style={{ background: "rgba(16,185,129,0.15)" }}>

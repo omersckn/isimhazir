@@ -71,9 +71,11 @@ export function ApplicationsScreen({
               </div>
             </div>
           ) : (
-            savedJobs.map((job: any) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
+            {savedJobs.map((job: any) => (
               <JobCard key={job.id} job={job} isFavorite={true} onToggleFavorite={onToggleFavorite} onOpen={() => onOpenJob(job)} onQuickApply={onQuickApply} />
-            ))
+            ))}
+            </div>
           )
         ) : list.length === 0 ? (
           <div className="flex flex-col items-center text-center mt-8 px-4">

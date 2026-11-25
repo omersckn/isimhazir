@@ -42,7 +42,7 @@ export function WalletModal({
       onClick={onClose}
     >
       <div
-        className="w-full rounded-2xl p-5 border"
+        className="w-full max-w-sm rounded-2xl p-5 border"
         style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 20px 40px rgba(0,0,0,0.3)", maxHeight: "80%", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
