@@ -1,0 +1,123 @@
+import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck } from "lucide-react";
+import { COLORS } from "@/lib/theme";
+import { parsePay } from "@/lib/utils";
+import { AVG_MARKET_PAY } from "@/data/jobs";
+import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
+import { StatusBar } from "@/components/ui/StatusBar";
+
+export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
+  const payVal = parsePay(job.pay);
+  const payDiff = Math.round(((payVal - AVG_MARKET_PAY) / AVG_MARKET_PAY) * 100);
+  const payAnalysisText = payDiff > 0 ? `Piyasa ortalamasının %${payDiff} üzerinde` : payDiff < 0 ? `Piyasa ortalamasının %${Math.abs(payDiff)} altında` : "Piyasa ortalaması seviyesinde";
+
+  return (
+    <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
+      <div className="relative h-44 flex-shrink-0" style={{ background: "linear-gradient(135deg,#1E293B,#0F172A)" }}>
+        <StatusBar dark />
+        <button
+          onClick={onBack}
+          className="absolute top-12 left-4 w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
+          style={{ background: "rgba(255,255,255,0.15)" }}
+        >
+          <ArrowLeft size={18} color="#FFFFFF" />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-6 pt-5 pb-28">
+        <div className="flex items-start justify-between">
+          <div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 20, color: COLORS.secondary }}>{job.title}</div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 13, color: COLORS.muted, marginTop: 2 }}>{job.company}</div>
+          </div>
+          <div className="flex items-center gap-1">
+            <Star size={14} color={COLORS.accent} fill={COLORS.accent} />
+            <span style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary, fontWeight: 600 }}>
+              {job.rating} ({job.reviews})
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center gap-2">
+          <span className="px-3 py-1 rounded-full" style={{ background: "rgba(16,185,129,0.15)", color: COLORS.success, fontFamily: "Poppins", fontWeight: 600, fontSize: 13 }}>
+            {job.pay}
+          </span>
+          {job.difficulty && <DifficultyBadge level={job.difficulty} />}
+        </div>
+
+        <div className="mt-2 flex items-center gap-1.5">
+          <TrendingUp size={14} color={payDiff >= 0 ? COLORS.success : "#EF4444"} />
+          <span style={{ fontFamily: "Poppins", fontSize: 11, color: payDiff >= 0 ? COLORS.success : "#EF4444", fontWeight: 500 }}>
+            {payAnalysisText}
+          </span>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <Clock size={17} color={COLORS.primary} />
+            <div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Çalışma Saatleri</div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted }}>{job.hours}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Calendar size={17} color={COLORS.primary} />
+            <div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Tarih</div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted }}>{job.date}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <MapPin size={17} color={COLORS.primary} />
+            <div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Konum</div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted }}>{job.location}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-2xl p-4 border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+          <div className="flex items-center gap-2 mb-3">
+            <ShieldCheck size={18} color={COLORS.primary} />
+            <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.secondary }}>Güvenilir İşveren Profili</span>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between">
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>Zamanında Ödeme Skoru</span>
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.success }}>%98 Başarılı</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>Çalışan Memnuniyeti</span>
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.primary }}>{job.rating} / 5</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>Ortalama Yanıt Süresi</span>
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>15 Dakika</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6">
+          <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Açıklama</div>
+          <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted, marginTop: 4, lineHeight: 1.7 }}>{job.description}</div>
+        </div>
+      </div>
+
+      <div className="absolute bottom-0 left-0 right-0 px-6 py-4 border-t flex gap-3" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+        <button
+          onClick={onMessage}
+          className="flex-1 py-3.5 rounded-xl border-2 cursor-pointer"
+          style={{ background: COLORS.white, borderColor: COLORS.secondary, color: COLORS.secondary, fontFamily: "Poppins", fontWeight: 600, fontSize: 13 }}
+        >
+          İşverene Mesaj Gönder
+        </button>
+        <button
+          onClick={onApply}
+          className="flex-1 py-3.5 rounded-xl cursor-pointer"
+          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15 }}
+        >
+          Başvur
+        </button>
+      </div>
+    </div>
+  );
+}

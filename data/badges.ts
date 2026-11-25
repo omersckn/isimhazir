@@ -1,0 +1,46 @@
+import {
+  Clock,
+  Star,
+  Award,
+  Sparkles,
+  Package,
+  Zap,
+  Wallet,
+  Shield,
+  Users,
+  Sparkle,
+  ShieldCheck,
+  Flame,
+  Crown,
+  Compass,
+  Smile,
+  Coffee,
+  Truck,
+  FlameKindling,
+} from "lucide-react";
+
+export const ALL_BADGES = [
+  { id: 1, title: "Hızlı Yanıt Veren", icon: Zap, gradient: "linear-gradient(135deg, #93C5FD, #2563EB)", desc: "Son 10 mesajlaşmada ortalama 10 dakika içinde dönüş yaparak açılır." },
+  { id: 2, title: "Süper Çalışan", icon: Star, gradient: "linear-gradient(135deg, #FCD34D, #F97316)", desc: "Tamamlanan işlerde 4.8+ ortalama puan tutturunca açılır." },
+  { id: 3, title: "Dakik Personel", icon: Clock, gradient: "linear-gradient(135deg, #6EE7B7, #10B981)", desc: "İşe başlama saatlerine %100 zamanında uyarak 5 görev tamamlama ile açılır." },
+  { id: 4, title: "Seri İşçi", icon: Flame, gradient: "linear-gradient(135deg, #F87171, #DC2626)", desc: "Arka arkaya 3 gün boyunca farklı görevlerde çalışarak açılır." },
+  { id: 5, title: "Esnek Güç", icon: Compass, gradient: "linear-gradient(135deg, #A78BFA, #7C3AED)", desc: "Hem gece vardiyası hem gündüz işlerinde başarıyla görev alarak açılır." },
+  { id: 6, title: "Güvenilir Profil", icon: Shield, gradient: "linear-gradient(135deg, #34D399, #059669)", desc: "Kimlik doğrulama adımını başarıyla tamamlayınca otomatik açılır." },
+  { id: 7, title: "Onaylı Esnaf Dostu", icon: Users, gradient: "linear-gradient(135deg, #60A5FA, #1D4ED8)", desc: "5 farklı işverenden olumlu referans alınca açılır." },
+  { id: 8, title: "Kıdemli Üye", icon: Award, gradient: "linear-gradient(135deg, #F472B6, #DB2777)", desc: "Platformda 6 ayını dolduran kullanıcılara verilir." },
+  { id: 9, title: "Kusursuz Sicil", icon: ShieldCheck, gradient: "linear-gradient(135deg, #38BDF8, #0284C7)", desc: "Hiçbir iş iptali veya cezası almadan 10 görev tamamlama ile açılır." },
+  { id: 10, title: "İletişim Uzmanı", icon: Smile, gradient: "linear-gradient(135deg, #FBBF24, #D97706)", desc: "İşverenlerle olan mesajlaşma başarısı ve nezaket puanı ile açılır." },
+  { id: 11, title: "Garsonlar Kralı", icon: Coffee, gradient: "linear-gradient(135deg, #FB7185, #E11D48)", desc: "Yeme-içme sektöründe 5+ başarılı hizmet verince açılır." },
+  { id: 12, title: "Hızlı Kurye", icon: Truck, gradient: "linear-gradient(135deg, #4ADE80, #16A34A)", desc: "Kurye ve lojistik kategorisinde 10 teslimat tamamlayınca açılır." },
+  { id: 13, title: "Temizlik Gurusu", icon: Sparkles, gradient: "linear-gradient(135deg, #818CF8, #4F46E5)", desc: "Temizlik görevlerinde tam puan alarak açılır." },
+  { id: 14, title: "Depo Canavarı", icon: Package, gradient: "linear-gradient(135deg, #FB923C, #C2410C)", desc: "Fiziksel güç ve lojistik/depo işlerinde 5 kez görev alınca açılır." },
+  { id: 15, title: "Etkinlik Akıncısı", icon: Users, gradient: "linear-gradient(135deg, #C084FC, #9333EA)", desc: "Konser, fuar ve organizasyon görevlerinde tam yetkinlik kazanınca açılır." },
+  { id: 16, title: "İlk Adım", icon: Sparkle, gradient: "linear-gradient(135deg, #38BDF8, #2563EB)", desc: "Platformdaki ilk görevini başarıyla tamamlayan herkese verilir." },
+  { id: 17, title: "Yevmiye Canavarı", icon: Wallet, gradient: "linear-gradient(135deg, #48BB78, #22543D)", desc: "Tek bir haftada toplam 5.000 ₺ kazanca ulaşınca açılır." },
+  { id: 18, title: "Günün Kurtarıcısı", icon: FlameKindling, gradient: "linear-gradient(135deg, #ED8936, #9C4221)", desc: "Acil/anlık açılan 'Hemen Lazım' işlerine gidip görevi tamamlayınca açılır." },
+  { id: 19, title: "5 Yıldızlı Yıldız", icon: Star, gradient: "linear-gradient(135deg, #ECC94B, #B7791F)", desc: "Toplamda 20 adet 5 yıldızlı değerlendirme alınca açılır." },
+  { id: 20, title: "İşin Hazır Efsanesi", icon: Crown, gradient: "linear-gradient(135deg, #9F7AEA, #553C9A)", desc: "Platformda 50 toplam görevi geride bırakan elite çalışanlara verilir." },
+];
+
+export const ALL_BADGE_IDS = ALL_BADGES.map((b) => b.id);
+export const DEFAULT_OMER_BADGES = [1, 2, 3, 6, 10, 16];

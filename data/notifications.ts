@@ -1,0 +1,33 @@
+export const DEFAULT_NOTIFICATIONS = [
+  {
+    id: 101,
+    type: "applications",
+    title: "Yeni Başvuru Alındı",
+    desc: "Garson ilanına başvurunuz işverene iletildi.",
+    time: "10 dk önce",
+    targetEmail: "omersckn7@gmail.com",
+    unread: true,
+    isSystem: false,
+  },
+  {
+    id: 102,
+    type: "chat",
+    company: "İstanbul Catering",
+    title: "Yeni Mesajınız Var",
+    desc: "İstanbul Catering size bir mesaj gönderdi.",
+    time: "1 sa önce",
+    targetEmail: "all",
+    unread: true,
+    isSystem: false,
+  },
+  {
+    id: 103,
+    type: "applications",
+    title: "İşe Alındınız",
+    desc: "Tebrikler! Marmara Lojistik sizi işe aldı.",
+    time: "Dün",
+    targetEmail: "omersckn7@gmail.com",
+    unread: false,
+    isSystem: false,
+  },
+];

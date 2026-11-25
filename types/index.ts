@@ -1,0 +1,42 @@
+import type React from "react";
+import { ALL_BADGES } from "@/data/badges";
+
+export type ToastState = { message: string; icon: React.ReactNode } | null;
+
+export type ShowToast = (msg: string, icon?: React.ReactNode) => void;
+
+export type JobRating = { rating: number; review: string };
+
+export interface UserRecord {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
+  role: "admin" | "worker";
+  avatar: string | null;
+  bio: string;
+  skills: string[];
+  unlockedBadgeIds: number[];
+  showcasedBadgeIds: number[];
+  verified: boolean;
+  balance: number;
+}
+
+export interface Job {
+  id: number;
+  title: string;
+  company: string;
+  location: string;
+  pay: string;
+  rating: number;
+  reviews: number;
+  category: string;
+  workType: string;
+  distanceKm: number;
+  hours: string;
+  date: string;
+  difficulty: string;
+  description: string;
+}
+
+export type BadgeView = (typeof ALL_BADGES)[number] & { unlocked: boolean };
