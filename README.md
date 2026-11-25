@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# İşimHazır
 
-## Getting Started
+Next.js ile yazılmış iş bulma uygulaması prototipi. Kimlik doğrulama ve kullanıcı profilleri Supabase üzerindedir.
 
-First, run the development server:
+## Kurulum
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. [supabase.com](https://supabase.com) üzerinde bir proje oluşturun.
+2. Panoda **SQL Editor** içinde `supabase/migrations/` altındaki dosyaları **sırayla** çalıştırın.
+3. **Authentication > URL Configuration** bölümünde Site URL ve Redirect URLs alanlarına uygulamanın adreslerini ekleyin
+   (ör. `http://localhost:3000` ve canlı adres).
+4. `.env.example` dosyasını `.env.local` adıyla kopyalayıp proje URL'sini ve publishable anahtarı yazın.
+   Vercel'de aynı iki değişkeni proje ayarlarına ekleyip yeniden derleyin.
+5. `npm install` ve `npm run dev`.
+
+### İlk yönetici hesabı
+
+Kodda hazır hesap veya şifre yoktur. Uygulamadan (ya da panoda **Authentication > Users** üzerinden)
+bir hesap açın, ardından SQL Editor'da yetki verin:
+
+```sql
+update public.profiles set role = 'admin' where email = 'YONETICI_EPOSTASI';
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Mimari
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Katman | Görev |
+| --- | --- |
+| `app/`, `components/` | Arayüz. Supabase'i doğrudan çağırmaz. |
+| `lib/services/` | Kimlik doğrulama ve profil işlemleri. |
+| `lib/supabase/` | İstemci ve ortam değişkenleri. |
+| `supabase/migrations/` | Tablolar, tetikleyiciler ve satır bazlı güvenlik (RLS). |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrolü yalnızca düğmeleri gösterip gizler.
 
-## Learn More
+`service_role` / secret anahtarı bu projede kullanılmaz; `NEXT_PUBLIC_` değişkenlerine asla yazılmamalıdır.
 
-To learn more about Next.js, take a look at the following resources:
+## Geçiş durumu
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [x] Kimlik doğrulama (Supabase Auth)
+- [x] Profil, rozet, bakiye, doğrulama ve rol
+- [x] İlan, başvuru ve bildirim şeması (`0002`)
+- [ ] İlan, başvuru ve bildirimlerin uygulamada bu tablolara bağlanması (şu an `localStorage`)
+- [ ] Mesajlar, liderlik tablosu, kazanç geçmişi ve tamamlanan işler (şu an `data/` altında sabit)
+- [ ] Profil fotoğraflarının Supabase Storage'a taşınması
+- [ ] Şifre sıfırlama akışı

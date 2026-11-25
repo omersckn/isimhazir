@@ -1,0 +1,62 @@
+import { getSupabase } from "@/lib/supabase/client";
+import type { Database, ProfileRow } from "@/types/database";
+import type { ProfilePatch, UserProfile } from "@/types";
+
+type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"];
+
+function toProfile(row: ProfileRow): UserProfile {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    phone: row.phone,
+    bio: row.bio,
+    avatar: row.avatar,
+    skills: row.skills,
+    role: row.role,
+    verified: row.verified,
+    balance: row.balance,
+    unlockedBadgeIds: row.unlocked_badge_ids,
+    showcasedBadgeIds: row.showcased_badge_ids,
+  };
+}
+
+// Tanımsız alanlar istek gövdesine girmez.
+function toUpdate(patch: ProfilePatch): ProfileUpdate {
+  return {
+    name: patch.name,
+    phone: patch.phone,
+    bio: patch.bio,
+    avatar: patch.avatar,
+    skills: patch.skills,
+    role: patch.role,
+    verified: patch.verified,
+    balance: patch.balance,
+    unlocked_badge_ids: patch.unlockedBadgeIds,
+    showcased_badge_ids: patch.showcasedBadgeIds,
+  };
+}
+
+export async function getProfile(id: string): Promise<UserProfile> {
+  const { data, error } = await getSupabase().from("profiles").select("*").eq("id", id).single();
+  if (error) throw error;
+  return toProfile(data);
+}
+
+// RLS gereği herkesi yalnızca yönetici görebilir; diğerleri tek satır (kendisi) alır.
+export async function listProfiles(): Promise<UserProfile[]> {
+  const { data, error } = await getSupabase().from("profiles").select("*").order("created_at");
+  if (error) throw error;
+  return data.map(toProfile);
+}
+
+export async function updateProfile(id: string, patch: ProfilePatch): Promise<UserProfile> {
+  const { data, error } = await getSupabase().from("profiles").update(toUpdate(patch)).eq("id", id).select("*").single();
+  if (error) throw error;
+  return toProfile(data);
+}
+
+export async function withdrawBalance(): Promise<void> {
+  const { error } = await getSupabase().rpc("withdraw_balance");
+  if (error) throw error;
+}

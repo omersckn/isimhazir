@@ -40,7 +40,7 @@ export function WorkerProfileScreen({
   const [selectedBadge, setSelectedBadge] = useState<any>(null);
   const [isEditingShowcase, setIsEditingShowcase] = useState(false);
 
-  const isAdmin = (user.email || "").toLowerCase() === "admin@isimhazir.com" || user.role === "admin";
+  const isAdmin = user.role === "admin";
   const userUnlockedIds: number[] = Array.isArray(user.unlockedBadgeIds) ? user.unlockedBadgeIds : [];
 
   const badgesView = ALL_BADGES.map((b) => ({

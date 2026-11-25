@@ -7,10 +7,10 @@ export type ShowToast = (msg: string, icon?: React.ReactNode) => void;
 
 export type JobRating = { rating: number; review: string };
 
-export interface UserRecord {
-  name: string;
+export interface UserProfile {
+  id: string;
   email: string;
-  password: string;
+  name: string;
   phone: string;
   role: "admin" | "worker";
   avatar: string | null;
@@ -21,6 +21,8 @@ export interface UserRecord {
   verified: boolean;
   balance: number;
 }
+
+export type ProfilePatch = Partial<Omit<UserProfile, "id" | "email">>;
 
 export interface Job {
   id: number;

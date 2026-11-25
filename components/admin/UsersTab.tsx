@@ -1,5 +1,5 @@
 import { BadgeCheck, Unlock } from "lucide-react";
-import type { UserRecord } from "@/types";
+import type { UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { ALL_BADGES } from "@/data/badges";
 import { Avatar } from "@/components/ui/Avatar";
@@ -8,17 +8,17 @@ export function UsersTab({
   allUsers,
   selectedUser,
   selectedUnlocked,
-  setSelectedEmail,
+  setSelectedId,
   toggleVerified,
   adjustBalance,
   unlockAllBadgesForUser,
   lockAllBadgesForUser,
   toggleUserBadge,
 }: {
-  allUsers: UserRecord[];
-  selectedUser: UserRecord | undefined;
+  allUsers: UserProfile[];
+  selectedUser: UserProfile | undefined;
   selectedUnlocked: number[];
-  setSelectedEmail: (email: string) => void;
+  setSelectedId: (id: string) => void;
   toggleVerified: () => void;
   adjustBalance: (delta: number, reset?: boolean) => void;
   unlockAllBadgesForUser: () => void;
@@ -33,12 +33,12 @@ export function UsersTab({
         </div>
         <div className="flex flex-col gap-1.5">
           {allUsers.map((u) => {
-            const isSel = u.email.toLowerCase() === selectedUser?.email.toLowerCase();
+            const isSel = u.id === selectedUser?.id;
             const uBadges = Array.isArray(u.unlockedBadgeIds) ? u.unlockedBadgeIds.length : 0;
             return (
               <button
-                key={u.email}
-                onClick={() => setSelectedEmail(u.email)}
+                key={u.id}
+                onClick={() => setSelectedId(u.id)}
                 className="w-full p-2.5 rounded-xl border flex items-center justify-between text-left cursor-pointer transition"
                 style={{
                   background: isSel ? "rgba(37,99,235,0.08)" : COLORS.bg,

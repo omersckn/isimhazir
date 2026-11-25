@@ -1,5 +1,5 @@
 import { Send } from "lucide-react";
-import type { UserRecord } from "@/types";
+import type { UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 
 export function AnnouncementTab({
@@ -12,7 +12,7 @@ export function AnnouncementTab({
   setAnnDesc,
   handlePublishAnnouncement,
 }: {
-  allUsers: UserRecord[];
+  allUsers: UserProfile[];
   annTarget: string;
   setAnnTarget: (value: string) => void;
   annTitle: string;
@@ -50,7 +50,7 @@ export function AnnouncementTab({
           >
             <option value="all">Tüm Kullanıcılar (Genel Sistem Duyurusu)</option>
             {allUsers.map((u) => (
-              <option key={u.email} value={u.email.toLowerCase()}>
+              <option key={u.id} value={u.id}>
                 Sadece: {u.name} ({u.email})
               </option>
             ))}

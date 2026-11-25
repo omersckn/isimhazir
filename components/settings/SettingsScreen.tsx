@@ -6,7 +6,7 @@ import { StatusBar } from "@/components/ui/StatusBar";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 
 export function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onLogout, onSelectItem, onOpenModerator }: any) {
-  const isAdmin = (user.email || "").toLowerCase() === "admin@isimhazir.com" || user.role === "admin";
+  const isAdmin = user.role === "admin";
 
   return (
     <div className="w-full h-full flex flex-col md:px-24" style={{ background: COLORS.bg }}>

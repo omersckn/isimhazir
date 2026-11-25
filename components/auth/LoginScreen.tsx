@@ -1,11 +1,12 @@
 import type React from "react";
 import { useState } from "react";
-import { User, ChevronRight, Mail, Lock, X, Phone } from "lucide-react";
+import { User, Mail, Lock, X, Phone } from "lucide-react";
 import { COLORS } from "@/lib/theme";
-import { normalizeUserRecord, saveUsers, seedDefaultUser } from "@/lib/users";
+import { authErrorMessage, signIn, signUp } from "@/lib/services/auth";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { StatusBar } from "@/components/ui/StatusBar";
 
-export function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
+export function LoginScreen({ onLogin }: { onLogin: (userId: string) => Promise<void> }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -13,87 +14,55 @@ export function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const switchMode = (next: "login" | "signup") => {
     setMode(next);
     setError("");
+    setNotice("");
     setPassword("");
     setConfirmPassword("");
   };
 
-  const quickFill = (e: string, p: string) => {
-    setMode("login");
-    setEmail(e);
-    setPassword(p);
-    setError("");
+  const validate = (trimmedEmail: string): string => {
+    if (mode === "login") return !trimmedEmail || !password ? "Lütfen e-posta ve şifrenizi girin." : "";
+    if (!name.trim() || !trimmedEmail || !password || !confirmPassword) return "Lütfen tüm alanları doldurun.";
+    if (!/^\S+@\S+\.\S+$/.test(trimmedEmail)) return "Geçerli bir e-posta adresi girin.";
+    if (password.length < 6) return "Şifre en az 6 karakter olmalıdır.";
+    if (password !== confirmPassword) return "Girdiğiniz şifreler eşleşmiyor.";
+    return "";
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (submitting || !isSupabaseConfigured) return;
     setError("");
+    setNotice("");
     const trimmedEmail = email.trim().toLowerCase();
 
-    if (mode === "login") {
-      if (!trimmedEmail || !password) {
-        setError("Lütfen e-posta ve şifrenizi girin.");
-        return;
-      }
-      const users = seedDefaultUser();
-      const found = users.find((u: any) => (u.email || "").toLowerCase() === trimmedEmail);
-      if (!found || found.password !== password) {
-        setError("E-posta veya şifre hatalı. Lütfen tekrar deneyin.");
-        return;
-      }
-      setSubmitting(true);
-      setTimeout(() => {
-        setSubmitting(false);
-        onLogin(normalizeUserRecord(found));
-      }, 300);
+    const invalid = validate(trimmedEmail);
+    if (invalid) {
+      setError(invalid);
       return;
     }
 
-    if (!name.trim() || !trimmedEmail || !password || !confirmPassword) {
-      setError("Lütfen tüm alanları doldurun.");
-      return;
-    }
-    if (!/^\S+@\S+\.\S+$/.test(trimmedEmail)) {
-      setError("Geçerli bir e-posta adresi girin.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Şifre en az 6 karakter olmalıdır.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Girdiğiniz şifreler eşleşmiyor.");
-      return;
-    }
-    const users = seedDefaultUser();
-    if (users.some((u: any) => (u.email || "").toLowerCase() === trimmedEmail)) {
-      setError("Bu e-posta adresiyle zaten bir hesap mevcut.");
-      return;
-    }
-
-    const record = normalizeUserRecord({
-      name: name.trim(),
-      email: trimmedEmail,
-      phone: phone.trim(),
-      password,
-      role: trimmedEmail === "admin@isimhazir.com" ? "admin" : "worker",
-      avatar: null,
-      bio: "",
-      skills: [],
-      unlockedBadgeIds: [],
-      showcasedBadgeIds: [],
-      verified: false,
-      balance: 0,
-    });
-    saveUsers([...users, record]);
     setSubmitting(true);
-    setTimeout(() => {
+    try {
+      const userId =
+        mode === "login"
+          ? await signIn(trimmedEmail, password)
+          : await signUp({ name: name.trim(), email: trimmedEmail, phone: phone.trim(), password });
+      if (userId) {
+        await onLogin(userId);
+      } else {
+        switchMode("login");
+        setNotice("Doğrulama bağlantısı e-posta adresinize gönderildi. Onayladıktan sonra giriş yapın.");
+      }
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
       setSubmitting(false);
-      onLogin(record);
-    }, 300);
+    }
   };
 
   const handleEnter = (e: React.KeyboardEvent) => {
@@ -211,35 +180,17 @@ export function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
             </div>
           )}
 
-          {mode === "login" && (
-            <div className="rounded-xl p-3 flex flex-col gap-2 border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
-              <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted, fontWeight: 600 }}>
-                HIZLI GİRİŞ (Dokunarak Doldur):
-              </div>
-              <button
-                type="button"
-                onClick={() => quickFill("omersckn7@gmail.com", "omer123")}
-                className="w-full text-left px-3 py-2 rounded-lg border cursor-pointer flex items-center justify-between"
-                style={{ background: COLORS.white, borderColor: COLORS.border }}
-              >
-                <div>
-                  <div style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.primary, fontWeight: 600 }}>İşçi: Ömer Seçkin</div>
-                  <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>omersckn7@gmail.com / omer123</div>
-                </div>
-                <ChevronRight size={14} color={COLORS.primary} />
-              </button>
-              <button
-                type="button"
-                onClick={() => quickFill("admin@isimhazir.com", "admin123")}
-                className="w-full text-left px-3 py-2 rounded-lg border cursor-pointer flex items-center justify-between"
-                style={{ background: "rgba(239,68,68,0.06)", borderColor: "#FCA5A5" }}
-              >
-                <div>
-                  <div style={{ fontFamily: "Poppins", fontSize: 11, color: "#EF4444", fontWeight: 700 }}>Admin: Sistem Yöneticisi</div>
-                  <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>admin@isimhazir.com / admin123</div>
-                </div>
-                <ChevronRight size={14} color="#EF4444" />
-              </button>
+          {notice && (
+            <div className="rounded-xl px-4 py-3 border" style={{ background: "rgba(16,185,129,0.1)", borderColor: COLORS.success }}>
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.success, fontWeight: 500, lineHeight: 1.4 }}>{notice}</span>
+            </div>
+          )}
+
+          {!isSupabaseConfigured && (
+            <div className="rounded-xl px-4 py-3 border" style={{ background: COLORS.bg, borderColor: COLORS.accent }}>
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.accent, fontWeight: 500, lineHeight: 1.4 }}>
+                Sunucu bağlantısı yapılandırılmamış. Kurulum için README dosyasına bakın.
+              </span>
             </div>
           )}
         </div>
@@ -248,9 +199,9 @@ export function LoginScreen({ onLogin }: { onLogin: (record: any) => void }) {
       <div className="px-6 pb-8 pt-3">
         <button
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || !isSupabaseConfigured}
           className="w-full py-3.5 rounded-xl cursor-pointer"
-          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15, opacity: submitting ? 0.7 : 1 }}
+          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15, opacity: submitting || !isSupabaseConfigured ? 0.7 : 1 }}
         >
           {submitting ? "Lütfen bekleyin..." : mode === "login" ? "Giriş Yap" : "Hesap Oluştur"}
         </button>

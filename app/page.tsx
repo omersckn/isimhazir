@@ -1,14 +1,15 @@
 "use client";
 
 import type React from "react";
-import { useState, useEffect } from "react";
-import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2 } from "lucide-react";
-import type { JobRating, ToastState } from "@/types";
+import { useState, useEffect, useRef } from "react";
+import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
+import type { JobRating, ProfilePatch, ToastState, UserProfile } from "@/types";
 import {
   THEME_STORAGE_KEY,
   loadApplications,
   loadJobs,
   loadNotifications,
+  purgeLegacyData,
   safeGetItem,
   safeSetItem,
   saveApplications,
@@ -16,17 +17,9 @@ import {
   saveNotifications,
 } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
-import {
-  clearSession,
-  getSession,
-  loadUsers,
-  normalizeUserRecord,
-  persistSession,
-  seedDefaultUser,
-  updateUserRecord,
-} from "@/lib/users";
-import { readFileAsBase64 } from "@/lib/utils";
-import { DEFAULT_APPLICATIONS } from "@/data/applications";
+import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
+import { getProfile, updateProfile, withdrawBalance } from "@/lib/services/profiles";
+import { resizeImage } from "@/lib/utils";
 import { DEFAULT_JOBS, PAST_JOBS } from "@/data/jobs";
 import { MESSAGES } from "@/data/messages";
 import { DEFAULT_NOTIFICATIONS } from "@/data/notifications";
@@ -52,27 +45,28 @@ import { MessagesScreen } from "@/components/worker/MessagesScreen";
 import { NotificationsScreen } from "@/components/worker/NotificationsScreen";
 import { WorkerHomeScreen } from "@/components/worker/WorkerHomeScreen";
 
+const EMPTY_USER: UserProfile = {
+  id: "",
+  name: "",
+  email: "",
+  phone: "",
+  role: "worker",
+  avatar: null,
+  bio: "",
+  skills: [],
+  unlockedBadgeIds: [],
+  showcasedBadgeIds: [],
+  verified: false,
+  balance: 0,
+};
+
 export default function App() {
   const [screen, setScreen] = useState("splash");
   const [isDarkMode, setIsDarkMode] = useState(false);
-  const [user, setUser] = useState<any>({
-    name: "",
-    email: "",
-    phone: "",
-    role: "worker",
-    avatar: null,
-    bio: "",
-    skills: [],
-    unlockedBadgeIds: [],
-    showcasedBadgeIds: [],
-    verified: false,
-    balance: 0,
-  });
-  const [skills, setSkills] = useState<string[]>([]);
-  const [showcasedBadgeIds, setShowcasedBadgeIds] = useState<number[]>([]);
+  const [user, setUser] = useState<UserProfile>(EMPTY_USER);
   const [jobs, setJobs] = useState<any[]>(DEFAULT_JOBS);
   const [notifications, setNotifications] = useState<any[]>(DEFAULT_NOTIFICATIONS);
-  const [applications, setApplications] = useState<any[]>(DEFAULT_APPLICATIONS);
+  const [applications, setApplications] = useState<any[]>([]);
 
   const [activeJob, setActiveJob] = useState<any>(null);
   const [activeChat, setActiveChat] = useState<any>(null);
@@ -83,19 +77,29 @@ export default function App() {
   const [showWallet, setShowWallet] = useState(false);
   const [showModeratorPanel, setShowModeratorPanel] = useState(false);
 
-  const isNewUser =
-    skills.length === 0 &&
-    (!user.bio || user.bio.trim() === "") &&
-    (!Array.isArray(user.unlockedBadgeIds) || user.unlockedBadgeIds.length === 0);
+  const { skills, showcasedBadgeIds } = user;
+  const isNewUser = skills.length === 0 && !user.bio.trim() && user.unlockedBadgeIds.length === 0;
 
-  const syncUserState = (record: any) => {
-    const norm = normalizeUserRecord(record);
-    setUser(norm);
-    setSkills(norm.skills);
-    setShowcasedBadgeIds(norm.showcasedBadgeIds);
+  // Sunucudan geç gelen eski bir yanıtın daha yeni bir yerel değişikliği ezmesini önler.
+  const userVersion = useRef(0);
+  const applyUser = (next: UserProfile | ((prev: UserProfile) => UserProfile)) => {
+    userVersion.current += 1;
+    setUser(next);
+  };
+
+  const refreshUser = (id: string) => {
+    const version = userVersion.current;
+    getProfile(id)
+      .then((fresh) => {
+        if (userVersion.current === version) setUser(fresh);
+      })
+      .catch(() => {
+        // Eldeki veriyle devam edilir.
+      });
   };
 
   useEffect(() => {
+    purgeLegacyData();
     if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
     setJobs(loadJobs());
     setNotifications(loadNotifications());
@@ -104,23 +108,48 @@ export default function App() {
 
   useEffect(() => {
     if (screen !== "splash") return;
-    const t = setTimeout(() => {
+    let cancelled = false;
+    const restore = async () => {
       try {
-        const users = seedDefaultUser();
-        const sessionEmail = getSession();
-        const restored = sessionEmail ? users.find((u: any) => (u.email || "").toLowerCase() === sessionEmail.toLowerCase()) : null;
-        if (restored) {
-          syncUserState(restored);
-          setScreen("workerHome");
-        } else {
-          setScreen("onboarding");
-        }
+        const id = await getSessionUserId();
+        return id ? await getProfile(id) : null;
       } catch {
+        return null;
+      }
+    };
+    const delay = new Promise((resolve) => setTimeout(resolve, 1800));
+    Promise.all([restore(), delay]).then(([profile]) => {
+      if (cancelled) return;
+      if (profile) {
+        applyUser(profile);
+        setScreen("workerHome");
+      } else {
         setScreen("onboarding");
       }
-    }, 1800);
-    return () => clearTimeout(t);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [screen]);
+
+  const resetSessionState = () => {
+    setActiveJob(null);
+    setActiveChat(null);
+    setFavorites({});
+    setJobRatings({});
+    setSearchHistory([]);
+    setShowWallet(false);
+    setShowModeratorPanel(false);
+    applyUser(EMPTY_USER);
+    setScreen("login");
+  };
+
+  useEffect(() => {
+    if (!user.id) return;
+    return onSignedOut(resetSessionState);
+    // resetSessionState yalnızca ref ve state ayarlayıcıları kullanır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id]);
 
   useEffect(() => {
     if (toast) {
@@ -134,16 +163,12 @@ export default function App() {
   // Aktif kullanıcıya ait bildirimler
   // Genel ("all") bildirimlerde okunma durumu kullanıcı bazında readBy listesinde tutulur.
   const userNotifications = notifications
-    .filter((n) => n.targetEmail === "all" || (user.email && n.targetEmail === user.email.toLowerCase()))
-    .map((n) =>
-      n.targetEmail === "all" ? { ...n, unread: !(n.readBy || []).includes((user.email || "").toLowerCase()) } : n
-    );
+    .filter((n) => n.target === "all" || (user.id && n.target === user.id))
+    .map((n) => (n.target === "all" ? { ...n, unread: !(n.readBy || []).includes(user.id) } : n));
   const unreadNotifCount = userNotifications.filter((n) => n.unread).length;
 
   // Aktif kullanıcıya ait başvurular
-  const userApplications = applications.filter(
-    (a) => user.email && (a.userEmail || "").toLowerCase() === user.email.toLowerCase()
-  );
+  const userApplications = applications.filter((a) => user.id && a.userId === user.id);
 
   const toggleDarkMode = (val: boolean) => {
     setIsDarkMode(val);
@@ -187,11 +212,11 @@ export default function App() {
   const submitJobApplication = (job: any) => {
     if (!job) return;
     const already = userApplications.some((a) => a.jobId === job.id);
-    if (!already && user.email) {
+    if (!already && user.id) {
       const newApp = {
         id: Date.now(),
         jobId: job.id,
-        userEmail: user.email.toLowerCase(),
+        userId: user.id,
         title: job.title,
         company: job.company,
         date: "Başvuru: Bugün",
@@ -207,7 +232,7 @@ export default function App() {
         title: "Başvurunuz İletildi",
         desc: `${job.company} - ${job.title} ilanına başvurunuz alındı.`,
         time: "Şimdi",
-        targetEmail: user.email.toLowerCase(),
+        target: user.id,
         unread: true,
         isSystem: false,
       };
@@ -220,14 +245,14 @@ export default function App() {
     showToast("Başvurunuz gönderildi", <CheckCircle2 size={14} color="#FFFFFF" />);
   };
 
-  const sendSystemNotification = (title: string, desc: string, targetEmail: string) => {
+  const sendSystemNotification = (title: string, desc: string, target: string) => {
     const newNotif = {
       id: Date.now(),
       type: "system",
       title,
       desc,
       time: "Şimdi",
-      targetEmail: targetEmail || "all",
+      target: target || "all",
       unread: true,
       isSystem: true,
     };
@@ -238,15 +263,14 @@ export default function App() {
   };
 
   const markReadForCurrentUser = (n: any) => {
-    if (n.targetEmail !== "all") return { ...n, unread: false };
-    const email = (user.email || "").toLowerCase();
+    if (n.target !== "all") return { ...n, unread: false };
     const readBy: string[] = n.readBy || [];
-    return readBy.includes(email) ? n : { ...n, readBy: [...readBy, email] };
+    return readBy.includes(user.id) ? n : { ...n, readBy: [...readBy, user.id] };
   };
 
   const markAllNotificationsRead = () => {
     const next = notifications.map((n) => {
-      if (n.targetEmail === "all" || (user.email && n.targetEmail === user.email.toLowerCase())) {
+      if (n.target === "all" || (user.id && n.target === user.id)) {
         return markReadForCurrentUser(n);
       }
       return n;
@@ -286,135 +310,97 @@ export default function App() {
     showToast(`${item.title} takviminize eklendi!`, <CalendarPlus size={14} color="#FFFFFF" />);
   };
 
+  const errorIcon = <X size={14} color="#FFFFFF" />;
+  const okIcon = <CheckCircle2 size={14} color="#FFFFFF" />;
+
+  // Arayüzü hemen güncelle, ardından kaydet; kayıt başarısızsa sunucudaki hâle dön.
+  const saveProfile = async (patch: ProfilePatch): Promise<boolean> => {
+    const id = user.id;
+    if (!id) return false;
+    applyUser((prev) => ({ ...prev, ...patch }));
+    try {
+      await updateProfile(id, patch);
+      return true;
+    } catch {
+      showToast("Değişiklik kaydedilemedi", errorIcon);
+      refreshUser(id);
+      return false;
+    }
+  };
+
   const toggleSkill = (skill: string) => {
     const next = skills.includes(skill) ? skills.filter((s) => s !== skill) : [...skills, skill];
-    setSkills(next);
-    setUser((prev: any) => ({ ...prev, skills: next }));
-    if (user.email) updateUserRecord(user.email, { skills: next });
+    saveProfile({ skills: next });
   };
 
-  const updateShowcaseIds = (ids: number[]) => {
-    setShowcasedBadgeIds(ids);
-    setUser((prev: any) => ({ ...prev, showcasedBadgeIds: ids }));
-    if (user.email) updateUserRecord(user.email, { showcasedBadgeIds: ids });
-    showToast("Rozet vitrini güncellendi", <CheckCircle2 size={14} color="#FFFFFF" />);
+  const updateShowcaseIds = async (ids: number[]) => {
+    if (await saveProfile({ showcasedBadgeIds: ids })) showToast("Rozet vitrini güncellendi", okIcon);
   };
 
-  const withdrawUserBalance = () => {
-    setUser((prev: any) => ({ ...prev, balance: 0 }));
-    if (user.email) updateUserRecord(user.email, { balance: 0 });
-  };
-
-  const updateUser = (patch: any): boolean => {
-    const prevEmail = user.email;
-    let nextEmail = prevEmail;
-
-    if (patch.email !== undefined) {
-      const candidate = patch.email.trim().toLowerCase();
-      if (!/^\S+@\S+\.\S+$/.test(candidate)) {
-        showToast("Geçerli bir e-posta adresi girin", <X size={14} color="#FFFFFF" />);
-        return false;
-      }
-      if (candidate !== prevEmail.toLowerCase()) {
-        const taken = loadUsers().some((u: any) => (u.email || "").toLowerCase() === candidate);
-        if (taken) {
-          showToast("Bu e-posta başka bir hesapta kullanılıyor", <X size={14} color="#FFFFFF" />);
-          return false;
-        }
-      }
-      nextEmail = candidate;
+  const withdrawUserBalance = async (): Promise<boolean> => {
+    try {
+      await withdrawBalance();
+      applyUser((prev) => ({ ...prev, balance: 0 }));
+      return true;
+    } catch {
+      showToast("Para aktarılamadı", errorIcon);
+      return false;
     }
-
-    const nextRole = nextEmail === "admin@isimhazir.com" ? "admin" : (user.role || "worker");
-    const next = normalizeUserRecord({ ...user, ...patch, email: nextEmail, role: nextRole });
-    syncUserState(next);
-
-    let persisted = true;
-    if (prevEmail) {
-      persisted = updateUserRecord(prevEmail, next);
-      if (nextEmail.toLowerCase() !== prevEmail.toLowerCase()) {
-        persistSession(nextEmail);
-
-        // Başvuruları ve kişiye özel bildirimleri yeni e-postaya taşı.
-        const oldKey = prevEmail.toLowerCase();
-        const newKey = nextEmail.toLowerCase();
-        const nextApps = applications.map((a) =>
-          (a.userEmail || "").toLowerCase() === oldKey ? { ...a, userEmail: newKey } : a
-        );
-        setApplications(nextApps);
-        saveApplications(nextApps);
-
-        const nextNotifs = notifications.map((n) => ({
-          ...n,
-          targetEmail: n.targetEmail === oldKey ? newKey : n.targetEmail,
-          ...(n.readBy && { readBy: n.readBy.map((e: string) => (e === oldKey ? newKey : e)) }),
-        }));
-        setNotifications(nextNotifs);
-        saveNotifications(nextNotifs);
-      }
-    }
-
-    showToast(
-      persisted ? "Profil güncellendi" : "Profil güncellendi (oturum içi)",
-      <CheckCircle2 size={14} color="#FFFFFF" />
-    );
-    return true;
   };
 
-  const handleAuthSuccess = (record: any) => {
-    const freshUsers = seedDefaultUser();
-    const latest = freshUsers.find((u: any) => u.email.toLowerCase() === record.email.toLowerCase()) || record;
-    syncUserState(latest);
-    persistSession(latest.email);
+  const updateUser = async (patch: { name: string; email: string; phone: string; bio: string }): Promise<boolean> => {
+    const { email, ...fields } = patch;
+    const nextEmail = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(nextEmail)) {
+      showToast("Geçerli bir e-posta adresi girin", errorIcon);
+      return false;
+    }
+    if (!(await saveProfile(fields))) return false;
+
+    if (nextEmail === user.email) {
+      showToast("Profil güncellendi", okIcon);
+      return true;
+    }
+    try {
+      await requestEmailChange(nextEmail);
+      showToast("E-posta değişikliği için gelen kutunuzu onaylayın", <Mail size={14} color="#FFFFFF" />);
+      return true;
+    } catch (err) {
+      showToast(authErrorMessage(err), errorIcon);
+      return false;
+    }
+  };
+
+  const handleAuthSuccess = async (userId: string) => {
+    const profile = await getProfile(userId);
+    applyUser(profile);
     setScreen("workerHome");
-    showToast(`Hoş geldin, ${(latest.name || "").split(" ")[0]}!`, <CheckCircle2 size={14} color="#FFFFFF" />);
+    showToast(`Hoş geldin, ${profile.name.split(" ")[0]}!`, okIcon);
   };
 
-  const changeAvatar = (base64: string) => {
-    setUser((prev: any) => ({ ...prev, avatar: base64 }));
-    const persisted = user.email ? updateUserRecord(user.email, { avatar: base64 }) : true;
-    showToast(
-      persisted ? "Profil fotoğrafı güncellendi" : "Fotoğraf güncellendi (depolama kotası dolu)",
-      <CheckCircle2 size={14} color="#FFFFFF" />
-    );
+  const handleAvatarFile = async (file: File) => {
+    let avatar: string;
+    try {
+      avatar = await resizeImage(file);
+    } catch {
+      showToast("Fotoğraf okunamadı", errorIcon);
+      return;
+    }
+    if (await saveProfile({ avatar })) showToast("Profil fotoğrafı güncellendi", okIcon);
   };
 
-  const handleAvatarFile = (file: File) => {
-    readFileAsBase64(file)
-      .then(changeAvatar)
-      .catch(() => showToast("Fotoğraf okunamadı", <X size={14} color="#FFFFFF" />));
-  };
-
-  const logout = () => {
-    clearSession();
-    setActiveJob(null);
-    setActiveChat(null);
-    setFavorites({});
-    setJobRatings({});
-    setSearchHistory([]);
-    setUser({
-      name: "",
-      email: "",
-      phone: "",
-      role: "worker",
-      avatar: null,
-      bio: "",
-      skills: [],
-      unlockedBadgeIds: [],
-      showcasedBadgeIds: [],
-      verified: false,
-      balance: 0,
-    });
-    setSkills([]);
-    setShowcasedBadgeIds([]);
-    setScreen("login");
+  const logout = async () => {
+    try {
+      await signOut();
+    } catch {
+      showToast("Çıkış yapılamadı, tekrar deneyin", errorIcon);
+      return;
+    }
+    resetSessionState();
   };
 
   const navigate = (key: string) => {
-    if (user.email) {
-      const fresh = loadUsers().find((u) => u.email.toLowerCase() === user.email.toLowerCase());
-      if (fresh) syncUserState(fresh);
-    }
+    if (user.id) refreshUser(user.id);
     if (key === "home") setScreen("workerHome");
     if (key === "jobs") setScreen("applications");
     if (key === "chat") setScreen("messages");
@@ -583,7 +569,7 @@ export default function App() {
           <ModeratorPanelModal
             currentUser={user}
             onClose={() => setShowModeratorPanel(false)}
-            onSyncCurrentUser={syncUserState}
+            onSyncCurrentUser={applyUser}
             onSendSystemNotification={sendSystemNotification}
             jobs={jobs}
             onAddJob={handleAddJob}

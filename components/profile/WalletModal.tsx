@@ -12,7 +12,7 @@ export function WalletModal({
 }: {
   user: any;
   onClose: () => void;
-  onWithdrawBalance: () => void;
+  onWithdrawBalance: () => Promise<boolean>;
   showToast: ShowToast;
 }) {
   const balance = typeof user.balance === "number" ? user.balance : 0;
@@ -24,9 +24,10 @@ export function WalletModal({
   const handleWithdraw = () => {
     if (balance === 0 || isWithdrawing) return;
     setIsWithdrawing(true);
-    setTimeout(() => {
+    setTimeout(async () => {
+      const ok = await onWithdrawBalance();
       setIsWithdrawing(false);
-      onWithdrawBalance();
+      if (!ok) return;
       setIsSuccess(true);
       showToast("Para başarıyla banka hesabınıza aktarıldı.", <CheckCircle2 size={14} color="#FFFFFF" />);
       setTimeout(() => {

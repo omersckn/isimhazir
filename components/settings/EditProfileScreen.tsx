@@ -14,8 +14,8 @@ export function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, o
   const [bio, setBio] = useState(user.bio || "");
   const [saved, setSaved] = useState(false);
 
-  const handleSave = () => {
-    const ok = onUpdateUser({ name: name.trim() || user.name, email, phone, bio });
+  const handleSave = async () => {
+    const ok = await onUpdateUser({ name: name.trim() || user.name, email, phone, bio });
     if (ok) {
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);

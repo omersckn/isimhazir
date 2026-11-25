@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BadgeCheck, CheckCircle2, X, Wallet, ShieldAlert } from "lucide-react";
-import type { ShowToast } from "@/types";
+import type { ProfilePatch, ShowToast, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
-import { normalizeUserRecord, saveUsers, seedDefaultUser } from "@/lib/users";
+import { listProfiles, updateProfile } from "@/lib/services/profiles";
 import { ALL_BADGE_IDS } from "@/data/badges";
 import { AnnouncementTab } from "@/components/admin/AnnouncementTab";
 import { JobsTab } from "@/components/admin/JobsTab";
@@ -21,18 +21,19 @@ export function ModeratorPanelModal({
   onDeleteJob,
   showToast,
 }: {
-  currentUser: any;
+  currentUser: UserProfile;
   onClose: () => void;
-  onSyncCurrentUser: (updatedRecord: any) => void;
-  onSendSystemNotification: (title: string, desc: string, targetEmail: string) => void;
+  onSyncCurrentUser: (updated: UserProfile) => void;
+  onSendSystemNotification: (title: string, desc: string, target: string) => void;
   jobs: any[];
   onAddJob: (newJob: any) => void;
   onDeleteJob: (jobId: number) => void;
   showToast: ShowToast;
 }) {
   const [activeTab, setActiveTab] = useState<"users" | "announce" | "jobs">("users");
-  const [allUsers, setAllUsers] = useState<any[]>(() => seedDefaultUser());
-  const [selectedEmail, setSelectedEmail] = useState<string>(currentUser.email || "omersckn7@gmail.com");
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [selectedId, setSelectedId] = useState(currentUser.id);
+  const [saving, setSaving] = useState(false);
 
   // Duyuru state'leri
   const [annTitle, setAnnTitle] = useState("Sistem Duyurusu");
@@ -46,20 +47,31 @@ export function ModeratorPanelModal({
   const [jobPay, setJobPay] = useState("1.000");
   const [jobCategory, setJobCategory] = useState("Garson");
 
-  const selectedUser = allUsers.find((u) => u.email.toLowerCase() === selectedEmail.toLowerCase()) || allUsers[0];
-  const selectedUnlocked: number[] = Array.isArray(selectedUser?.unlockedBadgeIds) ? selectedUser.unlockedBadgeIds : [];
+  const selectedUser = allUsers.find((u) => u.id === selectedId) || allUsers[0];
+  const selectedUnlocked: number[] = selectedUser?.unlockedBadgeIds ?? [];
 
-  const applyUserPatch = (targetEmail: string, patch: any) => {
-    const updatedList = allUsers.map((u) => {
-      if (u.email.toLowerCase() !== targetEmail.toLowerCase()) return u;
-      return normalizeUserRecord({ ...u, ...patch });
-    });
-    saveUsers(updatedList);
-    setAllUsers(updatedList);
+  useEffect(() => {
+    listProfiles()
+      .then(setAllUsers)
+      .catch(() => showToast("Hesaplar yüklenemedi", <X size={14} color="#FFFFFF" />));
+    // Yalnızca panel açılırken yüklenir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    const updatedTarget = updatedList.find((u) => u.email.toLowerCase() === targetEmail.toLowerCase());
-    if (updatedTarget && updatedTarget.email.toLowerCase() === (currentUser.email || "").toLowerCase()) {
-      onSyncCurrentUser(updatedTarget);
+  // Yetki kontrolü veritabanındadır (RLS); burada yalnızca sonuç gösterilir.
+  const applyUserPatch = async (targetId: string, patch: ProfilePatch): Promise<boolean> => {
+    if (saving) return false;
+    setSaving(true);
+    try {
+      const updated = await updateProfile(targetId, patch);
+      setAllUsers((list) => list.map((u) => (u.id === updated.id ? updated : u)));
+      if (updated.id === currentUser.id) onSyncCurrentUser(updated);
+      return true;
+    } catch {
+      showToast("Değişiklik kaydedilemedi", <X size={14} color="#FFFFFF" />);
+      return false;
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -72,44 +84,44 @@ export function ModeratorPanelModal({
     if (!has && nextShowcase.length < 5 && !nextShowcase.includes(badgeId)) {
       nextShowcase = [...nextShowcase, badgeId];
     }
-    applyUserPatch(selectedUser.email, {
+    applyUserPatch(selectedUser.id, {
       unlockedBadgeIds: nextUnlocked,
       showcasedBadgeIds: nextShowcase,
     });
   };
 
-  const unlockAllBadgesForUser = () => {
+  const unlockAllBadgesForUser = async () => {
     if (!selectedUser) return;
-    const currentShowcase: number[] = Array.isArray(selectedUser.showcasedBadgeIds) ? selectedUser.showcasedBadgeIds : [];
+    const currentShowcase = selectedUser.showcasedBadgeIds;
     const nextShowcase = currentShowcase.length > 0 ? currentShowcase : [1, 2, 6, 19, 20];
-    applyUserPatch(selectedUser.email, {
+    const ok = await applyUserPatch(selectedUser.id, {
       unlockedBadgeIds: ALL_BADGE_IDS,
       showcasedBadgeIds: nextShowcase.slice(0, 5),
     });
-    showToast(`${selectedUser.name} için 20/20 rozet aktif edildi!`, <CheckCircle2 size={14} color="#FFFFFF" />);
+    if (ok) showToast(`${selectedUser.name} için 20/20 rozet aktif edildi!`, <CheckCircle2 size={14} color="#FFFFFF" />);
   };
 
-  const lockAllBadgesForUser = () => {
+  const lockAllBadgesForUser = async () => {
     if (!selectedUser) return;
-    applyUserPatch(selectedUser.email, {
+    const ok = await applyUserPatch(selectedUser.id, {
       unlockedBadgeIds: [],
       showcasedBadgeIds: [],
     });
-    showToast(`${selectedUser.name} rozetleri sıfırlandı.`, <X size={14} color="#FFFFFF" />);
+    if (ok) showToast(`${selectedUser.name} rozetleri sıfırlandı.`, <X size={14} color="#FFFFFF" />);
   };
 
-  const adjustBalance = (delta: number, reset = false) => {
+  const adjustBalance = async (delta: number, reset = false) => {
     if (!selectedUser) return;
-    const nextBal = reset ? 0 : Math.max(0, (selectedUser.balance || 0) + delta);
-    applyUserPatch(selectedUser.email, { balance: nextBal });
-    showToast(`${selectedUser.name} bakiyesi: ${nextBal.toLocaleString("tr-TR")} ₺`, <Wallet size={14} color="#FFFFFF" />);
+    const nextBal = reset ? 0 : Math.max(0, selectedUser.balance + delta);
+    const ok = await applyUserPatch(selectedUser.id, { balance: nextBal });
+    if (ok) showToast(`${selectedUser.name} bakiyesi: ${nextBal.toLocaleString("tr-TR")} ₺`, <Wallet size={14} color="#FFFFFF" />);
   };
 
-  const toggleVerified = () => {
+  const toggleVerified = async () => {
     if (!selectedUser) return;
     const nextVer = !selectedUser.verified;
-    applyUserPatch(selectedUser.email, { verified: nextVer });
-    showToast(nextVer ? "Hesap doğrulandı" : "Doğrulama kaldırıldı", <BadgeCheck size={14} color="#FFFFFF" />);
+    const ok = await applyUserPatch(selectedUser.id, { verified: nextVer });
+    if (ok) showToast(nextVer ? "Hesap doğrulandı" : "Doğrulama kaldırıldı", <BadgeCheck size={14} color="#FFFFFF" />);
   };
 
   const handlePublishAnnouncement = () => {
@@ -207,7 +219,7 @@ export function ModeratorPanelModal({
               allUsers={allUsers}
               selectedUser={selectedUser}
               selectedUnlocked={selectedUnlocked}
-              setSelectedEmail={setSelectedEmail}
+              setSelectedId={setSelectedId}
               toggleVerified={toggleVerified}
               adjustBalance={adjustBalance}
               unlockAllBadgesForUser={unlockAllBadgesForUser}

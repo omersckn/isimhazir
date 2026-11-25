@@ -47,7 +47,7 @@ export function WorkerHomeScreen({
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
 
-  const isAdmin = (user.email || "").toLowerCase() === "admin@isimhazir.com" || user.role === "admin";
+  const isAdmin = user.role === "admin";
 
   const toggleWorkType = (wt: string) => {
     setWorkTypes((prev) => (prev.includes(wt) ? prev.filter((x) => x !== wt) : [...prev, wt]));
