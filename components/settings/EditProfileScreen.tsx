@@ -12,10 +12,12 @@ export function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, o
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone);
   const [bio, setBio] = useState(user.bio || "");
+  const [headline, setHeadline] = useState(user.headline || "");
+  const [location, setLocation] = useState(user.location || "");
   const [saved, setSaved] = useState(false);
 
   const handleSave = async () => {
-    const ok = await onUpdateUser({ name: name.trim() || user.name, email, phone, bio });
+    const ok = await onUpdateUser({ name: name.trim() || user.name, email, phone, bio, headline, location });
     if (ok) {
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
@@ -47,6 +49,30 @@ export function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, o
           <div>
             <div style={fieldLabelStyle}>Telefon Numarası</div>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} style={fieldStyle} />
+          </div>
+        </div>
+
+        <div className="rounded-2xl p-4 mt-4 flex flex-col gap-4 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+          <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.textLight, lineHeight: 1.5, marginBottom: -6 }}>
+            Bu bilgiler işverenlerin İşçiler listesinde ve profil kartında görünür.
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>Unvan / Kısa Özet</div>
+            <input
+              value={headline}
+              onChange={(e) => setHeadline(e.target.value.slice(0, 80))}
+              placeholder="Örn: Deneyimli garson, hafta sonu müsait"
+              style={fieldStyle}
+            />
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>Konum</div>
+            <input
+              value={location}
+              onChange={(e) => setLocation(e.target.value.slice(0, 80))}
+              placeholder="Örn: Kadıköy, İstanbul"
+              style={fieldStyle}
+            />
           </div>
         </div>
 

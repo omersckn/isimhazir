@@ -19,6 +19,9 @@ export interface UserProfile {
   // Hangi deneyimin açılacağını belirler; yalnızca yönetici değiştirebilir.
   accountType: AccountType;
   avatar: string | null;
+  // Kısa unvan/özet ve konum; işverenin İşçiler sekmesinde görünür.
+  headline: string;
+  location: string;
   bio: string;
   skills: string[];
   unlockedBadgeIds: number[];
@@ -61,10 +64,14 @@ export interface PublicWorker {
   id: string;
   name: string;
   avatar: string | null;
+  headline: string;
+  location: string;
   bio: string;
   skills: string[];
   verified: boolean;
   badgeCount: number;
+  // İşçinin profil vitrinine koyduğu rozetler
+  showcasedBadgeIds: number[];
   completedJobs: number;
   // Kategori -> onaylanmış iş sayısı
   experience: Record<string, number>;

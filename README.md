@@ -55,6 +55,7 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
 - [ ] Puanlar ve arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)
 - [x] İşçi–işveren mesajlaşması, okundu bilgisi ve Realtime (`0007`, `conversations` / `messages`)
+- [x] İşçi havuzu: unvan/konum alanları, tek görünürlük kuralı, yöneticinin isteğe bağlı havuzda görünmesi (`0008`)
 - [ ] Liderlik tablosu, kazanç geçmişi ve tamamlanan işler (şu an `data/` altında sabit)
 - [ ] Profil fotoğraflarının Supabase Storage'a taşınması
 - [ ] Şifre sıfırlama akışı

@@ -9,6 +9,10 @@ export type ProfileRow = {
   phone: string;
   bio: string;
   avatar: string | null;
+  // 0008 öncesi veritabanlarında bulunmayabilir.
+  headline?: string;
+  location?: string;
+  worker_pool_visible?: boolean;
   skills: string[];
   role: "worker" | "admin";
   // 0006 öncesi veritabanlarında bulunmayabilir.
@@ -87,6 +91,10 @@ export type PublicWorkerRow = {
   id: string;
   name: string;
   avatar: string | null;
+  // 0008 öncesi veritabanlarında bulunmayabilir.
+  headline?: string;
+  location?: string;
+  showcased_badge_ids?: number[];
   bio: string;
   skills: string[];
   verified: boolean;
@@ -112,6 +120,12 @@ export type IncomingApplicationRow = {
   worker_verified: boolean;
   worker_badge_count: number;
   worker_completed_jobs: number;
+  // 0008 öncesi veritabanlarında bulunmayabilir.
+  worker_headline?: string;
+  worker_location?: string;
+  worker_showcased_badge_ids?: number[];
+  worker_experience?: Record<string, number>;
+  worker_member_since?: string;
 };
 
 export type ConversationRow = {

@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { BadgeCheck, MessageCircle, Send, UserSearch } from "lucide-react";
+import { BadgeCheck, MapPin, MessageCircle, Send, UserSearch } from "lucide-react";
 import type { Job, PublicWorker } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { CATEGORIES, CATEGORY_SKILLS } from "@/data/categories";
 import { matchesCategory, workerFitScore } from "@/lib/services/invitations";
 import { Avatar } from "@/components/ui/Avatar";
 import { InviteModal } from "@/components/employer/InviteModal";
-import { WorkerProfileModal } from "@/components/employer/WorkerProfileModal";
+import { BadgeStack, WorkerProfileModal } from "@/components/employer/WorkerProfileModal";
 import { Chip, EmptyState, OutlineButton, PrimaryButton, cardStyle, font } from "@/components/employer/ui";
+
+// Son 14 günde katılan işçiler "Yeni" etiketiyle öne çıkar.
+const NEW_MEMBER_MS = 14 * 24 * 60 * 60 * 1000;
+const isNewMember = (w: PublicWorker) => !!w.memberSince && Date.now() - new Date(w.memberSince).getTime() < NEW_MEMBER_MS;
 
 function fitTone(score: number) {
   if (score >= 75) return { label: "Yüksek uygunluk", tint: "rgba(16,185,129,0.15)", color: COLORS.success };
@@ -96,8 +100,12 @@ export function WorkersTab({
         ) : visible.length === 0 ? (
           <EmptyState
             icon={UserSearch}
-            title="Bu sektörde işçi bulunamadı"
-            text="İlgili becerisi, deneyimi veya bu alana başvurusu olan işçiler burada listelenir."
+            title={category ? "Bu sektörde işçi bulunamadı" : "Henüz işçi hesabı yok"}
+            text={
+              category
+                ? "İlgili becerisi, deneyimi veya bu alana başvurusu olan işçiler burada listelenir. Tümü'ne geçerek profili boş yeni işçileri de görebilirsin."
+                : "İşçi hesabıyla kayıt olan herkes, profili boş olsa bile burada listelenir."
+            }
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
@@ -116,11 +124,20 @@ export function WorkersTab({
                         </span>
                         {worker.verified && <BadgeCheck size={14} color={COLORS.primary} className="flex-shrink-0" />}
                       </div>
-                      <div style={font(500, 10, COLORS.textLight)}>
-                        {worker.completedJobs} onaylı iş · {worker.badgeCount} rozet
+                      <div className="truncate" style={font(500, 11, worker.headline ? COLORS.secondary : COLORS.textLight)}>
+                        {worker.headline || "Henüz unvan eklenmedi"}
                       </div>
-                      <div className="truncate" style={{ ...font(400, 11, COLORS.muted), marginTop: 2 }}>
-                        {fitReason(worker, category)}
+                      <div className="flex items-center gap-1 min-w-0" style={font(500, 10, COLORS.textLight)}>
+                        {worker.location && (
+                          <>
+                            <MapPin size={10} className="flex-shrink-0" />
+                            <span className="truncate">{worker.location}</span>
+                            <span className="flex-shrink-0">·</span>
+                          </>
+                        )}
+                        <span className="flex-shrink-0">
+                          {worker.completedJobs} onaylı iş · {worker.badgeCount} rozet
+                        </span>
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1 flex-shrink-0">
@@ -130,6 +147,36 @@ export function WorkersTab({
                       </Chip>
                     </div>
                   </button>
+
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
+                      {isNewMember(worker) && (
+                        <Chip tint="rgba(249,115,22,0.14)" color={COLORS.accent}>
+                          Yeni üye
+                        </Chip>
+                      )}
+                      {worker.skills.slice(0, 3).map((s) => (
+                        <Chip key={s} tint="rgba(37,99,235,0.1)" color={COLORS.primary}>
+                          {s}
+                        </Chip>
+                      ))}
+                      {worker.skills.length > 3 && (
+                        <Chip tint={COLORS.bg} color={COLORS.muted}>
+                          +{worker.skills.length - 3}
+                        </Chip>
+                      )}
+                      {worker.skills.length === 0 && !isNewMember(worker) && (
+                        <Chip tint={COLORS.bg} color={COLORS.muted}>
+                          Yetenek eklenmedi
+                        </Chip>
+                      )}
+                    </div>
+                    <BadgeStack worker={worker} />
+                  </div>
+
+                  <div className="truncate" style={font(400, 11, COLORS.muted)}>
+                    {fitReason(worker, category)}
+                  </div>
 
                   <div className="flex gap-2">
                     <OutlineButton className="flex-shrink-0 px-4" onClick={() => onMessage(worker)}>

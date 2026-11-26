@@ -121,9 +121,14 @@ export function WorkerProfileScreen({
               </span>
             )}
           </div>
+          {user.headline?.trim() && (
+            <div className="text-center mt-0.5" style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 12, color: COLORS.secondary }}>
+              {user.headline}
+            </div>
+          )}
           <div className="flex items-center gap-1 mt-1" style={{ color: COLORS.muted }}>
             <MapPin size={13} />
-            <span style={{ fontFamily: "Poppins", fontSize: 12 }}>Türkiye</span>
+            <span style={{ fontFamily: "Poppins", fontSize: 12 }}>{user.location?.trim() || "Türkiye"}</span>
           </div>
           {isNewUser && unlockedIds.length === 0 ? (
             <div style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 12, color: COLORS.textLight, marginTop: 4 }}>Henüz değerlendirme yok</div>

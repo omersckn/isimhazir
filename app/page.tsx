@@ -47,6 +47,8 @@ const EMPTY_USER: UserProfile = {
   role: "worker",
   accountType: "worker",
   avatar: null,
+  headline: "",
+  location: "",
   bio: "",
   skills: [],
   unlockedBadgeIds: [],
@@ -518,8 +520,19 @@ export default function App() {
     }
   };
 
-  const updateUser = async (patch: { name: string; email: string; phone: string; bio: string }): Promise<boolean> => {
-    const { email, ...fields } = patch;
+  const updateUser = async (patch: {
+    name: string;
+    email: string;
+    phone: string;
+    bio: string;
+    headline: string;
+    location: string;
+  }): Promise<boolean> => {
+    const { email, headline, location, ...rest } = patch;
+    // Unvan/konum yalnızca değiştiyse gönderilir (0008 çalıştırılmamış veritabanında diğer alanlar yine kaydedilsin).
+    const fields: ProfilePatch = { ...rest };
+    if (headline.trim() !== user.headline) fields.headline = headline.trim().slice(0, 80);
+    if (location.trim() !== user.location) fields.location = location.trim().slice(0, 80);
     const nextEmail = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(nextEmail)) {
       showToast("Geçerli bir e-posta adresi girin", errorIcon);

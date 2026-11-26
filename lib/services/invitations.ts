@@ -8,10 +8,13 @@ function toPublicWorker(row: PublicWorkerRow): PublicWorker {
     id: row.id,
     name: row.name,
     avatar: row.avatar,
-    bio: row.bio,
+    headline: row.headline ?? "",
+    location: row.location ?? "",
+    bio: row.bio ?? "",
     skills: row.skills ?? [],
     verified: row.verified,
     badgeCount: row.badge_count,
+    showcasedBadgeIds: row.showcased_badge_ids ?? [],
     completedJobs: row.completed_jobs,
     experience: row.experience ?? {},
     appliedCategories: row.applied_categories ?? [],
@@ -43,7 +46,8 @@ export function matchesCategory(worker: PublicWorker, category: string | null): 
   );
 }
 
-// Aktif işçiler (role = 'worker'), uygunluğa göre sıralı. Telefon/e-posta dönmez (RPC, security definer).
+// İşçi havuzu (account_type = 'worker'; yöneticiler yalnızca worker_pool_visible ise, bkz. 0008), uygunluğa göre sıralı.
+// Profili boş yeni işçiler de döner. Telefon/e-posta dönmez (RPC, security definer).
 export async function listActiveWorkers(category: string | null = null): Promise<PublicWorker[]> {
   const { data, error } = await getSupabase().rpc("list_workers");
   if (error) throw error;
