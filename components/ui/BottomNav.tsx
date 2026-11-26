@@ -1,11 +1,22 @@
 import { Bell, Home, Briefcase, MessageCircle, User } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 
-export function BottomNav({ active, onNavigate, unreadCount = 0 }: { active: string; onNavigate: (key: string) => void; unreadCount?: number }) {
+export function BottomNav({
+  active,
+  onNavigate,
+  unreadCount = 0,
+  messageCount = 0,
+}: {
+  active: string;
+  onNavigate: (key: string) => void;
+  unreadCount?: number;
+  // Okunmamış mesaj sayısı
+  messageCount?: number;
+}) {
   const items = [
     { key: "home", label: "Ana Sayfa", icon: Home },
     { key: "jobs", label: "İşler", icon: Briefcase },
-    { key: "chat", label: "Mesajlar", icon: MessageCircle },
+    { key: "chat", label: "Mesajlar", icon: MessageCircle, badge: messageCount },
     { key: "alerts", label: "Bildirimler", icon: Bell, badge: unreadCount },
     { key: "profile", label: "Profil", icon: User },
   ];

@@ -54,6 +54,7 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [ ] Bildirim ve başvurular için Realtime (şu an ekran değişiminde yenilenir)
 - [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
 - [ ] Puanlar ve arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)
-- [ ] Mesajlar, liderlik tablosu, kazanç geçmişi ve tamamlanan işler (şu an `data/` altında sabit)
+- [x] İşçi–işveren mesajlaşması, okundu bilgisi ve Realtime (`0007`, `conversations` / `messages`)
+- [ ] Liderlik tablosu, kazanç geçmişi ve tamamlanan işler (şu an `data/` altında sabit)
 - [ ] Profil fotoğraflarının Supabase Storage'a taşınması
 - [ ] Şifre sıfırlama akışı

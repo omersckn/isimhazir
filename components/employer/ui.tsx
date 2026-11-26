@@ -80,6 +80,30 @@ export function BottomSheet({
   );
 }
 
+// İlan detayındaki "İşverene Mesaj Gönder" ile aynı çerçeveli ikincil buton.
+export function OutlineButton({
+  children,
+  onClick,
+  disabled,
+  className = "w-full",
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`${className} py-3 rounded-xl border-2 flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed`}
+      style={{ background: COLORS.white, borderColor: COLORS.border, opacity: disabled ? 0.6 : 1, ...font(600, 13) }}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function PrimaryButton({
   children,
   onClick,

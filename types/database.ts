@@ -114,6 +114,41 @@ export type IncomingApplicationRow = {
   worker_completed_jobs: number;
 };
 
+export type ConversationRow = {
+  id: number;
+  job_id: number | null;
+  worker_id: string;
+  employer_id: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MessageRow = {
+  id: number;
+  conversation_id: number;
+  sender_id: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+};
+
+export type ConversationSummaryRow = {
+  id: number;
+  job_id: number | null;
+  job_title: string | null;
+  job_company: string | null;
+  worker_id: string;
+  employer_id: string;
+  other_id: string;
+  other_name: string;
+  other_avatar: string | null;
+  last_body: string | null;
+  last_sender_id: string | null;
+  last_at: string | null;
+  unread_count: number;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -172,6 +207,20 @@ export type Database = {
         Update: { status?: InvitationStatus };
         Relationships: [];
       };
+      conversations: {
+        Row: ConversationRow;
+        Insert: { job_id: number | null; worker_id: string; employer_id: string };
+        Update: never;
+        Relationships: [];
+      };
+      messages: {
+        Row: MessageRow;
+        // sender_id veritabanında auth.uid() ile dolar.
+        Insert: { conversation_id: number; body: string };
+        // Sunucu tetikleyicisi değeri now() yapar.
+        Update: { read_at?: string };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -179,6 +228,7 @@ export type Database = {
       list_workers: { Args: Record<string, never>; Returns: PublicWorkerRow[] };
       list_incoming_applications: { Args: Record<string, never>; Returns: IncomingApplicationRow[] };
       is_employer_account: { Args: Record<string, never>; Returns: boolean };
+      list_my_conversations: { Args: { p_conversation_id?: number }; Returns: ConversationSummaryRow[] };
     };
   };
 };

@@ -108,4 +108,32 @@ export interface AppNotification {
   company?: string;
 }
 
+// Konuşma listesi satırı; "other" görüntüleyenin karşısındaki taraftır.
+export interface Conversation {
+  id: number;
+  jobId: number | null;
+  jobTitle: string | null;
+  workerId: string;
+  employerId: string;
+  otherId: string;
+  // İşçi için ilanın firma adı (yoksa işverenin adı), işveren için işçinin adı.
+  displayName: string;
+  otherAvatar: string | null;
+  lastMessage: string | null;
+  lastMessageMine: boolean;
+  lastMessageAt: string | null;
+  // "14:32", "Dün", "12 Kasım"
+  time: string;
+  unreadCount: number;
+}
+
+export interface ChatMessage {
+  id: number;
+  conversationId: number;
+  senderId: string;
+  body: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
 export type BadgeView = (typeof ALL_BADGES)[number] & { unlocked: boolean };

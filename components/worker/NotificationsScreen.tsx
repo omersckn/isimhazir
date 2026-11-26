@@ -3,7 +3,7 @@ import { COLORS } from "@/lib/theme";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 
-export function NotificationsScreen({ notifications, unreadCount, onNavigate, onOpenNotification, onMarkAllRead }: any) {
+export function NotificationsScreen({ notifications, unreadCount, messageCount = 0, onNavigate, onOpenNotification, onMarkAllRead }: any) {
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
       <StatusBar />
@@ -71,7 +71,7 @@ export function NotificationsScreen({ notifications, unreadCount, onNavigate, on
         )}
       </div>
 
-      <BottomNav active="alerts" onNavigate={onNavigate} unreadCount={unreadCount} />
+      <BottomNav active="alerts" onNavigate={onNavigate} unreadCount={unreadCount} messageCount={messageCount} />
     </div>
   );
 }

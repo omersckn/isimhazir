@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { BadgeCheck, Check, ChevronRight, Inbox, X } from "lucide-react";
+import { BadgeCheck, Check, ChevronRight, Inbox, MessageCircle, X } from "lucide-react";
 import type { ApplicationDecision, IncomingApplication } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { Avatar } from "@/components/ui/Avatar";
 import { WorkerProfileModal } from "@/components/employer/WorkerProfileModal";
-import { Chip, EmptyState, cardStyle, font } from "@/components/employer/ui";
+import { Chip, EmptyState, OutlineButton, cardStyle, font } from "@/components/employer/ui";
 
 type Filter = "pending" | "approved" | "rejected" | "all";
 
@@ -65,11 +65,14 @@ export function ApplicationsTab({
   loading,
   busyIds,
   onDecide,
+  onMessage,
 }: {
   applications: IncomingApplication[];
   loading: boolean;
   busyIds: Set<number>;
   onDecide: (app: IncomingApplication, decision: ApplicationDecision) => Promise<boolean>;
+  // Başvurulan ilan için işçiyle sohbet açar.
+  onMessage: (app: IncomingApplication) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("pending");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -156,6 +159,9 @@ export function ApplicationsTab({
                 )}
 
                 {isPending(app) && <DecisionButtons busy={busyIds.has(app.id)} onDecide={(d) => onDecide(app, d)} />}
+                <OutlineButton onClick={() => onMessage(app)}>
+                  <MessageCircle size={14} /> Mesaj Gönder
+                </OutlineButton>
               </div>
             ))}
           </div>
@@ -168,18 +174,28 @@ export function ApplicationsTab({
           context={`${selected.jobTitle} ilanına başvurdu · ${selected.date}`}
           onClose={() => setSelectedId(null)}
           actions={
-            isPending(selected) ? (
-              <DecisionButtons
-                busy={busyIds.has(selected.id)}
-                onDecide={async (d) => {
-                  if (await onDecide(selected, d)) setSelectedId(null);
+            <div className="flex flex-col gap-2">
+              {isPending(selected) ? (
+                <DecisionButtons
+                  busy={busyIds.has(selected.id)}
+                  onDecide={async (d) => {
+                    if (await onDecide(selected, d)) setSelectedId(null);
+                  }}
+                />
+              ) : (
+                <div className="flex justify-center">
+                  <StatusChip status={selected.status} />
+                </div>
+              )}
+              <OutlineButton
+                onClick={() => {
+                  setSelectedId(null);
+                  onMessage(selected);
                 }}
-              />
-            ) : (
-              <div className="flex justify-center">
-                <StatusChip status={selected.status} />
-              </div>
-            )
+              >
+                <MessageCircle size={14} /> Mesaj Gönder
+              </OutlineButton>
+            </div>
           }
         />
       )}

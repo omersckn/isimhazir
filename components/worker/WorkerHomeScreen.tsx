@@ -30,6 +30,7 @@ export function WorkerHomeScreen({
   jobs,
   loading = false,
   unreadCount,
+  messageCount = 0,
   onOpenJob,
   onNavigate,
   favorites,
@@ -289,7 +290,7 @@ export function WorkerHomeScreen({
 
       </div>
 
-      <BottomNav active="home" onNavigate={onNavigate} unreadCount={unreadCount} />
+      <BottomNav active="home" onNavigate={onNavigate} unreadCount={unreadCount} messageCount={messageCount} />
 
       {showFilters && (
         <FilterModal

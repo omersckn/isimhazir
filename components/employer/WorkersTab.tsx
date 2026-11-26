@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, Send, UserSearch } from "lucide-react";
+import { BadgeCheck, MessageCircle, Send, UserSearch } from "lucide-react";
 import type { Job, PublicWorker } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { CATEGORIES, CATEGORY_SKILLS } from "@/data/categories";
@@ -7,7 +7,7 @@ import { matchesCategory, workerFitScore } from "@/lib/services/invitations";
 import { Avatar } from "@/components/ui/Avatar";
 import { InviteModal } from "@/components/employer/InviteModal";
 import { WorkerProfileModal } from "@/components/employer/WorkerProfileModal";
-import { Chip, EmptyState, PrimaryButton, cardStyle, font } from "@/components/employer/ui";
+import { Chip, EmptyState, OutlineButton, PrimaryButton, cardStyle, font } from "@/components/employer/ui";
 
 function fitTone(score: number) {
   if (score >= 75) return { label: "Yüksek uygunluk", tint: "rgba(16,185,129,0.15)", color: COLORS.success };
@@ -31,6 +31,7 @@ export function WorkersTab({
   activeJobs,
   invitations,
   onInvite,
+  onMessage,
 }: {
   workers: PublicWorker[];
   loading: boolean;
@@ -38,6 +39,8 @@ export function WorkersTab({
   // "jobId:workerId" anahtarları
   invitations: Set<string>;
   onInvite: (job: Job, worker: PublicWorker, message: string) => Promise<boolean>;
+  // İlandan bağımsız sohbet açar.
+  onMessage: (worker: PublicWorker) => void;
 }) {
   const [category, setCategory] = useState<string | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -128,10 +131,19 @@ export function WorkersTab({
                     </div>
                   </button>
 
-                  <PrimaryButton onClick={() => setInviteId(worker.id)} disabled={activeJobs.length === 0 || allInvited}>
-                    <Send size={14} />
-                    {allInvited ? "Tüm ilanlara davet edildi" : invitedCount > 0 ? `Davet Gönder (${invitedCount} ilana gönderildi)` : "Davet Gönder"}
-                  </PrimaryButton>
+                  <div className="flex gap-2">
+                    <OutlineButton className="flex-shrink-0 px-4" onClick={() => onMessage(worker)}>
+                      <MessageCircle size={14} /> Mesaj
+                    </OutlineButton>
+                    <div className="flex-1 min-w-0">
+                      <PrimaryButton onClick={() => setInviteId(worker.id)} disabled={activeJobs.length === 0 || allInvited}>
+                        <Send size={14} />
+                        <span className="truncate">
+                          {allInvited ? "Tüm ilanlara davet edildi" : invitedCount > 0 ? `Davet Gönder (${invitedCount} ilana gönderildi)` : "Davet Gönder"}
+                        </span>
+                      </PrimaryButton>
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -146,15 +158,28 @@ export function WorkersTab({
           context={category ? `${category} sektörüne göre uygunluk` : "Genel uygunluk"}
           onClose={() => setProfileId(null)}
           actions={
-            <PrimaryButton
-              onClick={() => {
-                setProfileId(null);
-                setInviteId(profile.worker.id);
-              }}
-              disabled={activeJobs.length === 0}
-            >
-              <Send size={14} /> Davet Gönder
-            </PrimaryButton>
+            <div className="flex gap-2">
+              <OutlineButton
+                className="flex-1"
+                onClick={() => {
+                  setProfileId(null);
+                  onMessage(profile.worker);
+                }}
+              >
+                <MessageCircle size={14} /> Mesaj Gönder
+              </OutlineButton>
+              <div className="flex-1">
+                <PrimaryButton
+                  onClick={() => {
+                    setProfileId(null);
+                    setInviteId(profile.worker.id);
+                  }}
+                  disabled={activeJobs.length === 0}
+                >
+                  <Send size={14} /> Davet Gönder
+                </PrimaryButton>
+              </div>
+            </div>
           }
         />
       )}

@@ -12,6 +12,7 @@ export function ApplicationsScreen({
   jobs,
   applications,
   unreadCount,
+  messageCount = 0,
   onNavigate,
   jobRatings,
   onRateJob,
@@ -134,7 +135,7 @@ export function ApplicationsScreen({
         )}
       </div>
 
-      <BottomNav active="jobs" onNavigate={onNavigate} unreadCount={unreadCount} />
+      <BottomNav active="jobs" onNavigate={onNavigate} unreadCount={unreadCount} messageCount={messageCount} />
 
       {ratingTarget && (
         <RatingModal

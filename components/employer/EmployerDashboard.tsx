@@ -1,20 +1,23 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Briefcase, CheckCircle2, Inbox, LogOut, RefreshCw, Repeat, Send, Trash2, Users, X } from "lucide-react";
-import type { ApplicationDecision, IncomingApplication, Job, NewJob, PublicWorker, ShowToast, UserProfile } from "@/types";
+import { AlertTriangle, Briefcase, CheckCircle2, Inbox, LogOut, MessageCircle, RefreshCw, Repeat, Send, Trash2, Users, X } from "lucide-react";
+import type { ApplicationDecision, Conversation, IncomingApplication, Job, NewJob, PublicWorker, ShowToast, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { createJob, deleteJob, listMyPostedJobs, removeJobImages, setJobActive } from "@/lib/services/jobs";
 import { listIncomingApplications, updateApplicationStatus } from "@/lib/services/applications";
 import { AlreadyInvitedError, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
+import { ChatDetailScreen } from "@/components/chat/ChatDetailScreen";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { ApplicationsTab } from "@/components/employer/ApplicationsTab";
 import { JobFormSheet } from "@/components/employer/JobFormSheet";
+import { MessagesTab } from "@/components/employer/MessagesTab";
 import { MyJobsTab } from "@/components/employer/MyJobsTab";
 import { WorkersTab } from "@/components/employer/WorkersTab";
 import { font } from "@/components/employer/ui";
 
-type Tab = "jobs" | "applications" | "workers";
+type Tab = "jobs" | "applications" | "workers" | "messages";
 
 const SCHEMA_HINT = "Veritabanı güncel değil: SQL Editor'de 0005 ve 0006 migration'larını çalıştırın.";
 
@@ -29,14 +32,28 @@ const TAB_TITLES: Record<Tab, { title: string; subtitle: string }> = {
   jobs: { title: "İlanlarım", subtitle: "İlan aç, yayına al veya yayından kaldır" },
   applications: { title: "Başvurular", subtitle: "Başvuranları incele, onayla veya reddet" },
   workers: { title: "İşçiler & Davet", subtitle: "Sektörüne uygun işçileri bul ve davet et" },
+  messages: { title: "Mesajlar", subtitle: "İşçilerle yazış, sorularını yanıtla" },
 };
 
+const MESSAGES_SCHEMA_HINT = "Veritabanı güncel değil: SQL Editor'de 0007 migration'ını çalıştırın.";
+
 // Alt navigasyon: işçi modundaki BottomNav ile aynı görünüm.
-function EmployerBottomNav({ active, onChange, pendingCount }: { active: Tab; onChange: (t: Tab) => void; pendingCount: number }) {
+function EmployerBottomNav({
+  active,
+  onChange,
+  pendingCount,
+  messageCount,
+}: {
+  active: Tab;
+  onChange: (t: Tab) => void;
+  pendingCount: number;
+  messageCount: number;
+}) {
   const items: { key: Tab; label: string; icon: React.ElementType; badge?: number }[] = [
     { key: "jobs", label: "İlanlarım", icon: Briefcase },
     { key: "applications", label: "Başvurular", icon: Inbox, badge: pendingCount },
     { key: "workers", label: "İşçiler", icon: Users },
+    { key: "messages", label: "Mesajlar", icon: MessageCircle, badge: messageCount },
   ];
   return (
     <div
@@ -99,6 +116,12 @@ export function EmployerDashboard({
   const [busyIds, setBusyIds] = useState<Set<number>>(new Set());
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationsLoading, setConversationsLoading] = useState(true);
+  const [conversationsError, setConversationsError] = useState<string | null>(null);
+  const [activeChat, setActiveChat] = useState<Conversation | null>(null);
+  const conversationsVersion = useRef(0);
+  const openingChat = useRef(false);
   const workersRequested = useRef(false);
   const togglingIds = useRef(new Set<number>());
 
@@ -133,6 +156,62 @@ export function EmployerDashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id, reloadKey]);
 
+  // Mesajlar ayrı yüklenir: 0007 çalıştırılmamışsa yalnızca Mesajlar sekmesi etkilenir.
+  const refreshConversations = () => {
+    const version = ++conversationsVersion.current;
+    listConversations(user.id)
+      .then((next) => {
+        if (conversationsVersion.current !== version) return;
+        setConversations(next);
+        setConversationsError(null);
+      })
+      .catch((err) => {
+        if (conversationsVersion.current !== version) return;
+        setConversationsError(isSchemaOutdatedError(err) ? MESSAGES_SCHEMA_HINT : "Bağlantını kontrol edip tekrar dene.");
+      })
+      .finally(() => {
+        if (conversationsVersion.current === version) setConversationsLoading(false);
+      });
+  };
+
+  // Açılışta yükle; yeni mesaj geldikçe liste ve rozet yenilensin.
+  useEffect(() => {
+    refreshConversations();
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = subscribeToMessages(refreshConversations);
+    } catch {
+      // Realtime kullanılamıyorsa sekme geçişlerindeki yenileme yeterli.
+    }
+    return () => {
+      conversationsVersion.current += 1;
+      unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id]);
+
+  // Başvurular / İşçiler kartlarından işçiyle sohbet başlatır (varsa mevcut sohbeti açar).
+  const startChat = async (worker: Pick<PublicWorker, "id" | "name">, jobId: number | null) => {
+    if (openingChat.current) return;
+    openingChat.current = true;
+    try {
+      const chat = await getOrCreateConversation({ userId: user.id, jobId, workerId: worker.id, employerId: user.id });
+      setActiveChat(chat);
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      showToast(
+        isSchemaOutdatedError(err)
+          ? "Mesajlaşma için 0007 migration'ı gerekli"
+          : code === "42501"
+            ? `${worker.name} ile sohbet başlatılamıyor`
+            : "Sohbet açılamadı, tekrar deneyin",
+        errorIcon,
+      );
+    } finally {
+      openingChat.current = false;
+    }
+  };
+
   const retryLoad = () => {
     setLoadError(null);
     setLoading(true);
@@ -154,6 +233,7 @@ export function EmployerDashboard({
   const changeTab = (next: Tab) => {
     setTab(next);
     if (next === "workers") loadWorkers();
+    if (next === "messages") refreshConversations();
     // Yeni başvurular için sessiz yenileme.
     if (next === "applications") {
       listIncomingApplications()
@@ -252,6 +332,7 @@ export function EmployerDashboard({
   };
 
   const pendingCount = applications.filter((a) => a.status !== "approved" && a.status !== "rejected").length;
+  const unreadMessageCount = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
   const activeJobs = jobs.filter((j) => j.isActive);
   const { title, subtitle } = TAB_TITLES[tab];
 
@@ -321,13 +402,47 @@ export function EmployerDashboard({
             onOpenApplications={() => changeTab("applications")}
           />
         )}
-        {tab === "applications" && <ApplicationsTab applications={applications} loading={loading} busyIds={busyIds} onDecide={handleDecide} />}
+        {tab === "applications" && (
+          <ApplicationsTab
+            applications={applications}
+            loading={loading}
+            busyIds={busyIds}
+            onDecide={handleDecide}
+            onMessage={(app) => startChat(app.worker, app.jobId)}
+          />
+        )}
         {tab === "workers" && (
-          <WorkersTab workers={workers} loading={workersLoading || loading} activeJobs={activeJobs} invitations={invitations} onInvite={handleInvite} />
+          <WorkersTab
+            workers={workers}
+            loading={workersLoading || loading}
+            activeJobs={activeJobs}
+            invitations={invitations}
+            onInvite={handleInvite}
+            onMessage={(worker) => startChat(worker, null)}
+          />
+        )}
+        {tab === "messages" && (
+          <MessagesTab conversations={conversations} loading={conversationsLoading} error={conversationsError} onOpen={setActiveChat} />
         )}
       </div>
 
-      <EmployerBottomNav active={tab} onChange={changeTab} pendingCount={pendingCount} />
+      <EmployerBottomNav active={tab} onChange={changeTab} pendingCount={pendingCount} messageCount={unreadMessageCount} />
+
+      {activeChat && (
+        <div className="absolute inset-0" style={{ zIndex: 50 }}>
+          <ChatDetailScreen
+            key={activeChat.id}
+            conversation={activeChat}
+            userId={user.id}
+            onBack={() => {
+              setActiveChat(null);
+              refreshConversations();
+            }}
+            onChanged={refreshConversations}
+            onError={(msg) => showToast(msg, errorIcon)}
+          />
+        </div>
+      )}
 
       {showForm && (
         <JobFormSheet ownerId={user.id} defaultCompany={user.name} onClose={() => setShowForm(false)} onSubmit={handleCreate} showToast={showToast} />

@@ -3,7 +3,7 @@
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
-import type { AccountType, AppNotification, Application, Job, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
+import type { AccountType, AppNotification, Application, Conversation, Job, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
 import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
@@ -12,9 +12,10 @@ import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
 import { AlreadyAppliedError, applyToJob, listMyApplications } from "@/lib/services/applications";
 import { listMyNotifications, markNotificationsRead, sendSystemNotification } from "@/lib/services/notifications";
 import { listSavedJobIds, saveJob, unsaveJob } from "@/lib/services/savedJobs";
+import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
+import { isSchemaOutdatedError } from "@/lib/services/errors";
 import { resizeImage } from "@/lib/utils";
 import { PAST_JOBS } from "@/data/jobs";
-import { MESSAGES } from "@/data/messages";
 import { ModeratorPanelModal } from "@/components/admin/ModeratorPanelModal";
 import { EmployerDashboard } from "@/components/employer/EmployerDashboard";
 import { LoginScreen } from "@/components/auth/LoginScreen";
@@ -32,7 +33,7 @@ import { SupportCenterScreen } from "@/components/settings/SupportCenterScreen";
 import { Toast } from "@/components/ui/Toast";
 import { ApplicationsScreen } from "@/components/worker/ApplicationsScreen";
 import { ApplicationSuccessScreen } from "@/components/worker/ApplicationSuccessScreen";
-import { ChatDetailScreen } from "@/components/worker/ChatDetailScreen";
+import { ChatDetailScreen } from "@/components/chat/ChatDetailScreen";
 import { JobDetailScreen } from "@/components/worker/JobDetailScreen";
 import { MessagesScreen } from "@/components/worker/MessagesScreen";
 import { NotificationsScreen } from "@/components/worker/NotificationsScreen";
@@ -73,7 +74,13 @@ export default function App() {
   const [applications, setApplications] = useState<Application[]>([]);
 
   const [activeJob, setActiveJob] = useState<any>(null);
-  const [activeChat, setActiveChat] = useState<any>(null);
+  const [activeChat, setActiveChat] = useState<Conversation | null>(null);
+  // Sohbetten geri dönülecek ekran (Mesajlar veya ilan detayı).
+  const [chatBackScreen, setChatBackScreen] = useState("messages");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversationsLoading, setConversationsLoading] = useState(true);
+  const [conversationsError, setConversationsError] = useState<string | null>(null);
+  const openingChat = useRef(false);
   const [jobRatings, setJobRatings] = useState<Record<number, JobRating>>({});
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   // Oturum açıldıktan sonraki ilk yükleme bitene kadar true.
@@ -150,6 +157,29 @@ export default function App() {
       });
   };
 
+  // Mesajlar diğer verilerden bağımsız yüklenir: 0007 çalıştırılmamışsa yalnızca Mesajlar etkilenir.
+  const conversationsVersion = useRef(0);
+  const refreshConversations = (userId: string) => {
+    const version = ++conversationsVersion.current;
+    listConversations(userId)
+      .then((next) => {
+        if (conversationsVersion.current !== version) return;
+        setConversations(next);
+        setConversationsError(null);
+      })
+      .catch((err) => {
+        if (conversationsVersion.current !== version) return;
+        setConversationsError(
+          isSchemaOutdatedError(err)
+            ? "Veritabanı güncel değil: SQL Editor'de 0007 migration'ını çalıştırın."
+            : "Bağlantını kontrol edip tekrar dene.",
+        );
+      })
+      .finally(() => {
+        if (conversationsVersion.current === version) setConversationsLoading(false);
+      });
+  };
+
   useEffect(() => {
     purgeLegacyData();
     if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
@@ -157,10 +187,27 @@ export default function App() {
 
   // Oturum açılınca (giriş veya geri yükleme) verileri getir.
   useEffect(() => {
-    if (user.id) loadUserData(user.id);
-    // loadUserData yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
+    if (user.id) {
+      loadUserData(user.id);
+      refreshConversations(user.id);
+    }
+    // loadUserData / refreshConversations yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id]);
+
+  // İşçi modunda yeni mesajlar geldikçe konuşma listesi ve rozet yenilenir (işveren panosu kendi aboneliğini kullanır).
+  const inWorkerMode = !!user.id && screen !== "employer";
+  useEffect(() => {
+    if (!inWorkerMode) return;
+    const userId = user.id;
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = subscribeToMessages(() => refreshConversations(userId));
+    } catch {
+      // Realtime kullanılamıyorsa ekran geçişlerindeki yenileme yeterli.
+    }
+    return unsubscribe;
+  }, [inWorkerMode, user.id]);
 
   useEffect(() => {
     if (screen !== "splash") return;
@@ -202,6 +249,10 @@ export default function App() {
   const resetSessionState = () => {
     setActiveJob(null);
     setActiveChat(null);
+    conversationsVersion.current += 1;
+    setConversations([]);
+    setConversationsError(null);
+    setConversationsLoading(true);
     setFavorites({});
     setJobRatings({});
     setSearchHistory([]);
@@ -235,6 +286,7 @@ export default function App() {
   }, [toast]);
 
   const unreadNotifCount = notifications.filter((n) => n.unread).length;
+  const unreadMessageCount = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
   const toggleDarkMode = (val: boolean) => {
     setIsDarkMode(val);
@@ -246,8 +298,9 @@ export default function App() {
     setScreen("jobDetail");
   };
 
-  const openChat = (chat: any) => {
+  const openChat = (chat: Conversation, backScreen = "messages") => {
     setActiveChat(chat);
+    setChatBackScreen(backScreen);
     setScreen("chatDetail");
   };
 
@@ -283,17 +336,37 @@ export default function App() {
     }
   };
 
-  const messageEmployer = (job: any) => {
-    const existing = MESSAGES.find((m) => m.name === job.company);
-    const chat = existing || {
-      id: `job-${job.id}`,
-      name: job.company,
-      initial: job.company.charAt(0),
-      color: "#2563EB",
-      preview: "",
-      time: "",
-    };
-    openChat(chat);
+  // İlan ve işveren için konuşmayı açar (varsa mevcut olanı getirir); mesajlar sohbet ekranından gönderilir.
+  const messageEmployer = async (job: Job) => {
+    if (!user.id || openingChat.current) return;
+    if (!job.ownerId) {
+      showToast("Bu ilan için mesajlaşma kullanılamıyor", errorIcon);
+      return;
+    }
+    if (job.ownerId === user.id) {
+      showToast("Kendi ilanına mesaj gönderemezsin", errorIcon);
+      return;
+    }
+    const epoch = sessionEpoch.current;
+    openingChat.current = true;
+    try {
+      const chat = await getOrCreateConversation({ userId: user.id, jobId: job.id, workerId: user.id, employerId: job.ownerId });
+      if (sessionEpoch.current !== epoch) return;
+      openChat(chat, "jobDetail");
+    } catch (err) {
+      if (sessionEpoch.current !== epoch) return;
+      const code = (err as { code?: string } | null)?.code;
+      showToast(
+        isSchemaOutdatedError(err)
+          ? "Mesajlaşma için 0007 migration'ı gerekli"
+          : code === "42501"
+            ? "Bu ilan için mesaj gönderilemiyor"
+            : "Sohbet açılamadı, tekrar deneyin",
+        errorIcon,
+      );
+    } finally {
+      openingChat.current = false;
+    }
   };
 
   const submitJobApplication = async (job: Job) => {
@@ -502,6 +575,7 @@ export default function App() {
     if (user.id) {
       refreshUser(user.id);
       loadUserData(user.id, true);
+      refreshConversations(user.id);
     }
     if (key === "home") setScreen("workerHome");
     if (key === "jobs") setScreen("applications");
@@ -525,12 +599,9 @@ export default function App() {
   const openNotification = (n: AppNotification) => {
     if (n.unread) markRead([n.id]);
 
-    if (n.type === "chat" && n.company) {
-      const chat = MESSAGES.find((m) => m.name === n.company);
-      if (chat) {
-        openChat(chat);
-        return;
-      }
+    if (n.type === "chat") {
+      setScreen("messages");
+      return;
     }
     if (n.type === "applications") {
       setScreen("applications");
@@ -573,6 +644,7 @@ export default function App() {
             jobs={jobs}
             loading={dataLoading}
             unreadCount={unreadNotifCount}
+            messageCount={unreadMessageCount}
             onOpenJob={openJob}
             onNavigate={navigate}
             favorites={favorites}
@@ -598,12 +670,35 @@ export default function App() {
             onGoApplications={() => setScreen("applications")}
           />
         )}
-        {screen === "messages" && <MessagesScreen onNavigate={navigate} onOpenChat={openChat} unreadCount={unreadNotifCount} />}
-        {screen === "chatDetail" && activeChat && <ChatDetailScreen chat={activeChat} onBack={() => setScreen("messages")} />}
+        {screen === "messages" && (
+          <MessagesScreen
+            conversations={conversations}
+            loading={conversationsLoading}
+            error={conversationsError}
+            onNavigate={navigate}
+            onOpenChat={(c) => openChat(c)}
+            unreadCount={unreadNotifCount}
+            messageCount={unreadMessageCount}
+          />
+        )}
+        {screen === "chatDetail" && activeChat && (
+          <ChatDetailScreen
+            key={activeChat.id}
+            conversation={activeChat}
+            userId={user.id}
+            onBack={() => {
+              refreshConversations(user.id);
+              setScreen(chatBackScreen === "jobDetail" && activeJob ? "jobDetail" : "messages");
+            }}
+            onChanged={() => refreshConversations(user.id)}
+            onError={(msg) => showToast(msg, errorIcon)}
+          />
+        )}
         {screen === "notifications" && (
           <NotificationsScreen
             notifications={notifications}
             unreadCount={unreadNotifCount}
+            messageCount={unreadMessageCount}
             onNavigate={navigate}
             onOpenNotification={openNotification}
             onMarkAllRead={markAllNotificationsRead}
@@ -614,6 +709,7 @@ export default function App() {
             jobs={jobs}
             applications={applications}
             unreadCount={unreadNotifCount}
+            messageCount={unreadMessageCount}
             onNavigate={navigate}
             jobRatings={jobRatings}
             onRateJob={rateJob}
@@ -631,6 +727,7 @@ export default function App() {
             skills={skills}
             isNewUser={isNewUser}
             unreadCount={unreadNotifCount}
+            messageCount={unreadMessageCount}
             onPickAvatar={handleAvatarFile}
             onNavigate={navigate}
             onOpenSettings={() => setScreen("settings")}

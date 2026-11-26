@@ -29,6 +29,7 @@ export function WorkerProfileScreen({
   skills,
   isNewUser,
   unreadCount,
+  messageCount = 0,
   onPickAvatar,
   onNavigate,
   onOpenSettings,
@@ -355,7 +356,7 @@ export function WorkerProfileScreen({
       {/* TEKİL ROZET DETAY MODALI */}
       {selectedBadge && <BadgeDetailModal selectedBadge={selectedBadge} setSelectedBadge={setSelectedBadge} />}
 
-      <BottomNav active="profile" onNavigate={onNavigate} unreadCount={unreadCount} />
+      <BottomNav active="profile" onNavigate={onNavigate} unreadCount={unreadCount} messageCount={messageCount} />
     </div>
   );
 }
