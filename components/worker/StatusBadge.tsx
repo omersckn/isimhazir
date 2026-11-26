@@ -5,6 +5,7 @@ export function StatusBadge({ status }: { status: string }) {
     "İnceleniyor": { bg: "rgba(245,158,11,0.18)", color: "#B45309" },
     "Görüşmeye Çağrıldı": { bg: "rgba(37,99,235,0.15)", color: COLORS.primary },
     "Kabul Edildi": { bg: "rgba(16,185,129,0.15)", color: COLORS.success },
+    "Reddedildi": { bg: "rgba(239,68,68,0.12)", color: "#EF4444" },
     "Tamamlandı": { bg: "rgba(148,163,184,0.18)", color: COLORS.muted },
   };
   const s = map[status] || map["İnceleniyor"];

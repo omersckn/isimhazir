@@ -3,8 +3,8 @@
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
-import type { AppNotification, Application, Job, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
-import { THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
+import type { AccountType, AppNotification, Application, Job, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
+import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
 import { getProfile, updateProfile, withdrawBalance } from "@/lib/services/profiles";
@@ -16,6 +16,7 @@ import { resizeImage } from "@/lib/utils";
 import { PAST_JOBS } from "@/data/jobs";
 import { MESSAGES } from "@/data/messages";
 import { ModeratorPanelModal } from "@/components/admin/ModeratorPanelModal";
+import { EmployerDashboard } from "@/components/employer/EmployerDashboard";
 import { LoginScreen } from "@/components/auth/LoginScreen";
 import { OnboardingScreen } from "@/components/auth/OnboardingScreen";
 import { SplashScreen } from "@/components/auth/SplashScreen";
@@ -43,6 +44,7 @@ const EMPTY_USER: UserProfile = {
   email: "",
   phone: "",
   role: "worker",
+  accountType: "worker",
   avatar: null,
   bio: "",
   skills: [],
@@ -52,9 +54,18 @@ const EMPTY_USER: UserProfile = {
   balance: 0,
 };
 
+// Açılış ekranını profildeki hesap tipi belirler. Yalnızca yöneticiler iki mod arasında geçebilir;
+// onların son seçimi cihazda hatırlanır. Yetki kontrolü veritabanındadır (RLS).
+const homeScreenFor = (profile: UserProfile) => {
+  if (profile.role === "admin") return safeGetItem(MODE_STORAGE_KEY) === "employer" ? "employer" : "workerHome";
+  return profile.accountType === "employer" ? "employer" : "workerHome";
+};
+
 export default function App() {
   const [screen, setScreen] = useState("splash");
   const [isDarkMode, setIsDarkMode] = useState(false);
+  // Giriş/kayıt ekranının hangi hesap tipi için açıldığı.
+  const [loginType, setLoginType] = useState<AccountType>("worker");
   const [user, setUser] = useState<UserProfile>(EMPTY_USER);
   const [jobs, setJobs] = useState<Job[]>([]);
   // Yalnızca oturumdaki kullanıcıya ait kayıtlar (sorgu düzeyinde süzülür).
@@ -167,7 +178,7 @@ export default function App() {
       if (cancelled) return;
       if (profile) {
         applyUser(profile);
-        setScreen("workerHome");
+        setScreen(homeScreenFor(profile));
       } else {
         setScreen("onboarding");
       }
@@ -176,6 +187,17 @@ export default function App() {
       cancelled = true;
     };
   }, [screen]);
+
+  const switchToEmployer = () => {
+    safeSetItem(MODE_STORAGE_KEY, "employer");
+    setScreen("employer");
+  };
+
+  const switchToWorker = () => {
+    safeSetItem(MODE_STORAGE_KEY, "worker");
+    setScreen("workerHome");
+    if (user.id) loadUserData(user.id, true);
+  };
 
   const resetSessionState = () => {
     setActiveJob(null);
@@ -194,7 +216,8 @@ export default function App() {
     applyingJobIds.current.clear();
     savingFavoriteIds.current.clear();
     applyUser(EMPTY_USER);
-    setScreen("login");
+    // Çıkışta önce hesap tipi sorulur.
+    setScreen("userType");
   };
 
   useEffect(() => {
@@ -275,6 +298,10 @@ export default function App() {
 
   const submitJobApplication = async (job: Job) => {
     if (!job || !user.id) return;
+    if (job.ownerId === user.id) {
+      showToast("Kendi ilanına başvuramazsın", errorIcon);
+      return;
+    }
     const userId = user.id;
     if (!applications.some((a) => a.jobId === job.id)) {
       // Çift tıklamada ikinci istek gönderilmez.
@@ -443,8 +470,10 @@ export default function App() {
 
   const handleAuthSuccess = async (userId: string) => {
     const profile = await getProfile(userId);
+    // Yönetici hangi giriş ekranını seçtiyse o modda açılır.
+    if (profile.role === "admin") safeSetItem(MODE_STORAGE_KEY, loginType);
     applyUser(profile);
-    setScreen("workerHome");
+    setScreen(homeScreenFor(profile));
     showToast(`Hoş geldin, ${profile.name.split(" ")[0]}!`, okIcon);
   };
 
@@ -526,8 +555,18 @@ export default function App() {
       >
         {screen === "splash" && <SplashScreen />}
         {screen === "onboarding" && <OnboardingScreen onStart={() => setScreen("userType")} />}
-        {screen === "userType" && <UserTypeScreen onPickWorker={() => setScreen("login")} />}
-        {screen === "login" && <LoginScreen onLogin={handleAuthSuccess} />}
+        {screen === "userType" && (
+          <UserTypeScreen
+            initial={loginType}
+            onPick={(type) => {
+              setLoginType(type);
+              setScreen("login");
+            }}
+          />
+        )}
+        {screen === "login" && (
+          <LoginScreen key={loginType} accountType={loginType} onBack={() => setScreen("userType")} onLogin={handleAuthSuccess} />
+        )}
         {screen === "workerHome" && (
           <WorkerHomeScreen
             user={user}
@@ -600,6 +639,16 @@ export default function App() {
             showcasedBadgeIds={showcasedBadgeIds}
             onUpdateShowcase={updateShowcaseIds}
             onOpenModerator={() => setShowModeratorPanel(true)}
+            onSwitchToEmployer={user.role === "admin" ? switchToEmployer : undefined}
+          />
+        )}
+        {screen === "employer" && user.id && (
+          <EmployerDashboard
+            user={user}
+            showToast={showToast}
+            onSwitchToWorker={user.role === "admin" ? switchToWorker : undefined}
+            onLogout={logout}
+            onJobsChanged={() => loadUserData(user.id, true)}
           />
         )}
         {screen === "settings" && (

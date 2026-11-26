@@ -1,0 +1,337 @@
+import type React from "react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Briefcase, CheckCircle2, Inbox, LogOut, RefreshCw, Repeat, Send, Trash2, Users, X } from "lucide-react";
+import type { ApplicationDecision, IncomingApplication, Job, NewJob, PublicWorker, ShowToast, UserProfile } from "@/types";
+import { COLORS } from "@/lib/theme";
+import { createJob, deleteJob, listMyPostedJobs, removeJobImages, setJobActive } from "@/lib/services/jobs";
+import { listIncomingApplications, updateApplicationStatus } from "@/lib/services/applications";
+import { AlreadyInvitedError, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
+import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { StatusBar } from "@/components/ui/StatusBar";
+import { ApplicationsTab } from "@/components/employer/ApplicationsTab";
+import { JobFormSheet } from "@/components/employer/JobFormSheet";
+import { MyJobsTab } from "@/components/employer/MyJobsTab";
+import { WorkersTab } from "@/components/employer/WorkersTab";
+import { font } from "@/components/employer/ui";
+
+type Tab = "jobs" | "applications" | "workers";
+
+const SCHEMA_HINT = "Veritabanı güncel değil: SQL Editor'de 0005 ve 0006 migration'larını çalıştırın.";
+
+// Sık karşılaşılan sunucu hatalarını kullanıcıya anlaşılır şekilde açıklar.
+function describeError(error: unknown, fallback: string): string {
+  if (isSchemaOutdatedError(error)) return SCHEMA_HINT;
+  if ((error as { code?: string } | null)?.code === "42501") return "Bu işlem için işveren hesabı gerekir.";
+  return fallback;
+}
+
+const TAB_TITLES: Record<Tab, { title: string; subtitle: string }> = {
+  jobs: { title: "İlanlarım", subtitle: "İlan aç, yayına al veya yayından kaldır" },
+  applications: { title: "Başvurular", subtitle: "Başvuranları incele, onayla veya reddet" },
+  workers: { title: "İşçiler & Davet", subtitle: "Sektörüne uygun işçileri bul ve davet et" },
+};
+
+// Alt navigasyon: işçi modundaki BottomNav ile aynı görünüm.
+function EmployerBottomNav({ active, onChange, pendingCount }: { active: Tab; onChange: (t: Tab) => void; pendingCount: number }) {
+  const items: { key: Tab; label: string; icon: React.ElementType; badge?: number }[] = [
+    { key: "jobs", label: "İlanlarım", icon: Briefcase },
+    { key: "applications", label: "Başvurular", icon: Inbox, badge: pendingCount },
+    { key: "workers", label: "İşçiler", icon: Users },
+  ];
+  return (
+    <div
+      className="absolute bottom-0 left-0 right-0 flex justify-between px-3 py-2 border-t"
+      style={{ background: COLORS.white, borderColor: COLORS.border, zIndex: 40, paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}
+    >
+      {items.map((it) => {
+        const isActive = active === it.key;
+        const Icon = it.icon;
+        return (
+          <button
+            key={it.key}
+            onClick={() => onChange(it.key)}
+            aria-current={isActive ? "page" : undefined}
+            className="flex flex-col items-center gap-0.5 flex-1 cursor-pointer relative"
+            style={{ color: isActive ? COLORS.primary : COLORS.textLight }}
+          >
+            <div className="relative">
+              <Icon size={20} strokeWidth={isActive ? 2.4 : 2} />
+              {it.badge && it.badge > 0 ? (
+                <span
+                  className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center"
+                  style={{ background: "#EF4444", color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}
+                >
+                  {it.badge > 9 ? "9+" : it.badge}
+                </span>
+              ) : null}
+            </div>
+            <span style={{ fontFamily: "Poppins", fontSize: 10, fontWeight: isActive ? 600 : 500 }}>{it.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function EmployerDashboard({
+  user,
+  showToast,
+  onSwitchToWorker,
+  onLogout,
+  onJobsChanged,
+}: {
+  user: UserProfile;
+  showToast: ShowToast;
+  // Yalnızca yöneticiler iki mod arasında geçebilir.
+  onSwitchToWorker?: () => void;
+  onLogout: () => void;
+  // İşçi akışındaki ilan listesinin yenilenmesi için.
+  onJobsChanged: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>("jobs");
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [applications, setApplications] = useState<IncomingApplication[]>([]);
+  const [invitations, setInvitations] = useState<Set<string>>(new Set());
+  const [workers, setWorkers] = useState<PublicWorker[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [workersLoading, setWorkersLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [busyIds, setBusyIds] = useState<Set<number>>(new Set());
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const workersRequested = useRef(false);
+  const togglingIds = useRef(new Set<number>());
+
+  const errorIcon = <X size={14} color="#FFFFFF" />;
+  const okIcon = <CheckCircle2 size={14} color="#FFFFFF" />;
+
+  useEffect(() => {
+    let cancelled = false;
+    // Parçalar birbirinden bağımsız yüklenir; biri hata verirse diğerleri yine gösterilir.
+    Promise.allSettled([listMyPostedJobs(user.id), listIncomingApplications(), listSentInvitations(user.id)]).then(
+      ([jobsResult, appsResult, sentResult]) => {
+        if (cancelled) return;
+        if (jobsResult.status === "fulfilled") setJobs(jobsResult.value);
+        if (appsResult.status === "fulfilled") setApplications(appsResult.value);
+        if (sentResult.status === "fulfilled") setInvitations(new Set(sentResult.value.map((i) => `${i.job_id}:${i.worker_id}`)));
+
+        const failures = [jobsResult, appsResult, sentResult].filter((r): r is PromiseRejectedResult => r.status === "rejected");
+        if (failures.length > 0) {
+          const message = failures.some((f) => isSchemaOutdatedError(f.reason))
+            ? SCHEMA_HINT
+            : "Bazı işveren verileri yüklenemedi. Bağlantını kontrol edip tekrar dene.";
+          setLoadError(message);
+          showToast("İşveren verileri yüklenemedi", errorIcon);
+        }
+        setLoading(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // Pano açılırken ve "Tekrar dene" ile yüklenir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id, reloadKey]);
+
+  const retryLoad = () => {
+    setLoadError(null);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+
+  const loadWorkers = () => {
+    if (workersRequested.current) return;
+    workersRequested.current = true;
+    listActiveWorkers()
+      .then(setWorkers)
+      .catch((err) => {
+        workersRequested.current = false;
+        showToast(describeError(err, "İşçiler yüklenemedi"), errorIcon);
+      })
+      .finally(() => setWorkersLoading(false));
+  };
+
+  const changeTab = (next: Tab) => {
+    setTab(next);
+    if (next === "workers") loadWorkers();
+    // Yeni başvurular için sessiz yenileme.
+    if (next === "applications") {
+      listIncomingApplications()
+        .then(setApplications)
+        .catch(() => {
+          // Eldeki veriyle devam edilir.
+        });
+    }
+  };
+
+  const handleCreate = async (newJob: NewJob): Promise<boolean> => {
+    try {
+      const created = await createJob(newJob);
+      setJobs((prev) => [created, ...prev]);
+      onJobsChanged();
+      showToast("İlanın yayına alındı!", okIcon);
+      return true;
+    } catch (err) {
+      showToast(describeError(err, "İlan yayınlanamadı"), errorIcon);
+      return false;
+    }
+  };
+
+  // Arayüzü hemen güncelle; kayıt başarısızsa geri al.
+  const handleToggleActive = async (job: Job, active: boolean) => {
+    if (togglingIds.current.has(job.id)) return;
+    togglingIds.current.add(job.id);
+    setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, isActive: active } : j)));
+    try {
+      await setJobActive(job.id, active);
+      onJobsChanged();
+      showToast(active ? "İlan tekrar yayında" : "İlan yayından kaldırıldı", okIcon);
+    } catch {
+      setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, isActive: !active } : j)));
+      showToast("İlan güncellenemedi", errorIcon);
+    } finally {
+      togglingIds.current.delete(job.id);
+    }
+  };
+
+  const handleDelete = async (job: Job) => {
+    try {
+      await deleteJob(job.id);
+    } catch {
+      showToast("İlan silinemedi", errorIcon);
+      return;
+    }
+    setJobs((prev) => prev.filter((j) => j.id !== job.id));
+    // Başvuru ve davetler veritabanında "on delete cascade" ile silinir.
+    setApplications((prev) => prev.filter((a) => a.jobId !== job.id));
+    setInvitations((prev) => new Set([...prev].filter((key) => !key.startsWith(`${job.id}:`))));
+    const images = [job.coverImageUrl, ...job.galleryUrls].filter((u): u is string => !!u);
+    removeJobImages(images).catch(() => {
+      // En iyi çaba; kalan dosya uygulamayı etkilemez.
+    });
+    onJobsChanged();
+    showToast("İlan silindi", <Trash2 size={14} color="#FFFFFF" />);
+  };
+
+  const handleDecide = async (app: IncomingApplication, decision: ApplicationDecision): Promise<boolean> => {
+    if (busyIds.has(app.id)) return false;
+    setBusyIds((prev) => new Set(prev).add(app.id));
+    try {
+      await updateApplicationStatus(app.id, decision);
+      setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, status: decision } : a)));
+      showToast(decision === "approved" ? `${app.worker.name} onaylandı` : "Başvuru reddedildi", decision === "approved" ? okIcon : errorIcon);
+      return true;
+    } catch {
+      showToast("Başvuru güncellenemedi", errorIcon);
+      return false;
+    } finally {
+      setBusyIds((prev) => {
+        const next = new Set(prev);
+        next.delete(app.id);
+        return next;
+      });
+    }
+  };
+
+  const handleInvite = async (job: Job, worker: PublicWorker, message: string): Promise<boolean> => {
+    const key = `${job.id}:${worker.id}`;
+    try {
+      await sendJobInvitation({ jobId: job.id, workerId: worker.id, message });
+      setInvitations((prev) => new Set(prev).add(key));
+      showToast(`${worker.name} davet edildi`, <Send size={14} color="#FFFFFF" />);
+      return true;
+    } catch (err) {
+      if (err instanceof AlreadyInvitedError) {
+        setInvitations((prev) => new Set(prev).add(key));
+        showToast("Bu işçi bu ilana zaten davet edilmiş", okIcon);
+        return true;
+      }
+      showToast(describeError(err, "Davet gönderilemedi"), errorIcon);
+      return false;
+    }
+  };
+
+  const pendingCount = applications.filter((a) => a.status !== "approved" && a.status !== "rejected").length;
+  const activeJobs = jobs.filter((j) => j.isActive);
+  const { title, subtitle } = TAB_TITLES[tab];
+
+  return (
+    <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
+      <StatusBar />
+      <div className="px-6 pt-3 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span style={font(700, 18)}>{title}</span>
+            <span className="px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(249,115,22,0.14)", ...font(700, 9, COLORS.accent) }}>
+              İŞVEREN
+            </span>
+          </div>
+          <div className="truncate" style={font(400, 12, COLORS.muted)}>
+            {subtitle}
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {onSwitchToWorker && (
+            <button
+              onClick={onSwitchToWorker}
+              title="İşçi moduna geç"
+              className="h-9 px-3 rounded-full flex items-center gap-1.5 cursor-pointer border"
+              style={{ background: COLORS.white, borderColor: COLORS.border }}
+            >
+              <Repeat size={14} color={COLORS.primary} />
+              <span style={font(600, 11, COLORS.primary)}>İşçi Modu</span>
+            </button>
+          )}
+          <button
+            onClick={onLogout}
+            title="Çıkış Yap"
+            aria-label="Çıkış Yap"
+            className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border"
+            style={{ background: COLORS.white, borderColor: COLORS.border }}
+          >
+            <LogOut size={15} color="#EF4444" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-6 mt-4 pb-24">
+        {loadError && (
+          <div
+            role="alert"
+            className="mb-3.5 rounded-2xl border p-3.5 flex items-start gap-2.5"
+            style={{ background: "rgba(239,68,68,0.06)", borderColor: "#FECACA" }}
+          >
+            <AlertTriangle size={16} color="#EF4444" className="flex-shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0" style={{ ...font(500, 12, "#EF4444"), lineHeight: 1.5 }}>
+              {loadError}
+            </div>
+            <button onClick={retryLoad} className="flex items-center gap-1 flex-shrink-0 cursor-pointer" style={font(600, 11, COLORS.primary)}>
+              <RefreshCw size={12} /> Tekrar dene
+            </button>
+          </div>
+        )}
+        {tab === "jobs" && (
+          <MyJobsTab
+            jobs={jobs}
+            applications={applications}
+            loading={loading}
+            onCreate={() => setShowForm(true)}
+            onToggleActive={handleToggleActive}
+            onDelete={handleDelete}
+            onOpenApplications={() => changeTab("applications")}
+          />
+        )}
+        {tab === "applications" && <ApplicationsTab applications={applications} loading={loading} busyIds={busyIds} onDecide={handleDecide} />}
+        {tab === "workers" && (
+          <WorkersTab workers={workers} loading={workersLoading || loading} activeJobs={activeJobs} invitations={invitations} onInvite={handleInvite} />
+        )}
+      </div>
+
+      <EmployerBottomNav active={tab} onChange={changeTab} pendingCount={pendingCount} />
+
+      {showForm && (
+        <JobFormSheet ownerId={user.id} defaultCompany={user.name} onClose={() => setShowForm(false)} onSubmit={handleCreate} showToast={showToast} />
+      )}
+    </div>
+  );
+}

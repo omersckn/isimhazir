@@ -12,6 +12,8 @@ import {
   Shield,
   Sparkle,
   ShieldAlert,
+  Building2,
+  ChevronRight,
 } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 import { ALL_BADGES } from "@/data/badges";
@@ -35,6 +37,7 @@ export function WorkerProfileScreen({
   showcasedBadgeIds,
   onUpdateShowcase,
   onOpenModerator,
+  onSwitchToEmployer,
 }: any) {
   const [cvDownloaded, setCvDownloaded] = useState(false);
   const [selectedBadge, setSelectedBadge] = useState<any>(null);
@@ -151,6 +154,22 @@ export function WorkerProfileScreen({
               style={{ background: "rgba(239,68,68,0.08)", borderColor: "#FCA5A5", color: "#EF4444", fontFamily: "Poppins", fontWeight: 600, fontSize: 13 }}
             >
               <ShieldAlert size={16} /> Yönetici &amp; Rozet Kontrol Merkezi
+            </button>
+          )}
+          {onSwitchToEmployer && (
+            <button
+              onClick={onSwitchToEmployer}
+              className="mt-3 w-full rounded-2xl p-3.5 flex items-center gap-3 text-left cursor-pointer border"
+              style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}
+            >
+              <span className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "rgba(249,115,22,0.14)" }}>
+                <Building2 size={18} color={COLORS.accent} />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>İşveren Moduna Geç</span>
+                <span className="block" style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.muted }}>İlan aç, başvuruları yönet, işçi davet et</span>
+              </span>
+              <ChevronRight size={18} color={COLORS.textLight} />
             </button>
           )}
         </div>

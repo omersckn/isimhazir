@@ -1,4 +1,5 @@
-import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, X } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 import { parsePay } from "@/lib/utils";
 import { AVG_MARKET_PAY } from "@/data/jobs";
@@ -6,13 +7,22 @@ import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
 import { StatusBar } from "@/components/ui/StatusBar";
 
 export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const gallery: string[] = Array.isArray(job.galleryUrls) ? job.galleryUrls : [];
   const payVal = parsePay(job.pay);
   const payDiff = Math.round(((payVal - AVG_MARKET_PAY) / AVG_MARKET_PAY) * 100);
   const payAnalysisText = payDiff > 0 ? `Piyasa ortalamasının %${payDiff} üzerinde` : payDiff < 0 ? `Piyasa ortalamasının %${Math.abs(payDiff)} altında` : "Piyasa ortalaması seviyesinde";
 
   return (
     <div className="w-full h-full flex flex-col" style={{ background: COLORS.white }}>
-      <div className="relative h-44 flex-shrink-0" style={{ background: "linear-gradient(135deg,#1E293B,#0F172A)" }}>
+      <div className="relative h-44 flex-shrink-0 overflow-hidden" style={{ background: "linear-gradient(135deg,#1E293B,#0F172A)" }}>
+        {job.coverImageUrl && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={job.coverImageUrl} alt={`${job.title} kapak fotoğrafı`} className="absolute inset-0 w-full h-full object-cover" />
+            <div className="absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(15,23,42,0.45),rgba(15,23,42,0.1) 45%,rgba(15,23,42,0.35))" }} />
+          </>
+        )}
         <StatusBar />
         <button
           onClick={onBack}
@@ -100,6 +110,26 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
           <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Açıklama</div>
           <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted, marginTop: 4, lineHeight: 1.7 }}>{job.description}</div>
         </div>
+
+        {gallery.length > 0 && (
+          <div className="mt-6">
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>İşyerinden Görseller</div>
+            <div className="mt-2 flex gap-2 overflow-x-auto no-scrollbar">
+              {gallery.map((url, i) => (
+                <button
+                  key={url}
+                  onClick={() => setViewerUrl(url)}
+                  className="w-28 h-24 rounded-2xl overflow-hidden border flex-shrink-0 cursor-pointer"
+                  style={{ borderColor: COLORS.border }}
+                  aria-label={`Görsel ${i + 1}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="absolute bottom-0 left-0 right-0 px-6 py-4 border-t flex gap-3" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}>
@@ -118,6 +148,28 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
           Başvur
         </button>
       </div>
+
+      {viewerUrl && (
+        <div
+          className="absolute inset-0 flex items-center justify-center p-4"
+          style={{ background: "rgba(0,0,0,0.85)", zIndex: 60 }}
+          onClick={() => setViewerUrl(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Görsel"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={viewerUrl} alt="" className="max-w-full max-h-full rounded-2xl object-contain" />
+          <button
+            onClick={() => setViewerUrl(null)}
+            aria-label="Kapat"
+            className="absolute w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
+            style={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 16, background: "rgba(255,255,255,0.15)" }}
+          >
+            <X size={18} color="#FFFFFF" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

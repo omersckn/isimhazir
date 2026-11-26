@@ -1,8 +1,10 @@
 // ---------------------------------------------------------------------------
-// Yalnızca cihaza özel tercihler localStorage'da tutulur.
+// Yalnızca cihaza özel tercihler (tema, mod) localStorage'da tutulur.
 // İlan, başvuru ve bildirimler Supabase'tedir (lib/services/).
 // ---------------------------------------------------------------------------
 export const THEME_STORAGE_KEY = "isimhazir_theme";
+// Son kullanılan mod: "worker" | "employer"
+export const MODE_STORAGE_KEY = "isimhazir_mode";
 // Eski sürümlerden kalan kayıtlar (düz metin şifre/e-posta, cihaza bağlı ilan/başvuru/bildirim).
 const LEGACY_STORAGE_KEYS = [
   "isimhazir_users",

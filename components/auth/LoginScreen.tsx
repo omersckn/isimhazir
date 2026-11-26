@@ -1,12 +1,41 @@
 import type React from "react";
 import { useState } from "react";
-import { User, Mail, Lock, X, Phone } from "lucide-react";
+import { ArrowLeft, Briefcase, User, Mail, Lock, X, Phone } from "lucide-react";
+import type { AccountType } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { authErrorMessage, signIn, signUp } from "@/lib/services/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { StatusBar } from "@/components/ui/StatusBar";
 
-export function LoginScreen({ onLogin }: { onLogin: (userId: string) => Promise<void> }) {
+const COPY: Record<AccountType, { title: string; subtitle: string; badge: string; namePlaceholder: string; color: string; tint: string }> = {
+  worker: {
+    title: "İşçi Girişi",
+    subtitle: "İş bulmak için işçi hesabınla giriş yap veya yeni işçi hesabı oluştur.",
+    badge: "İŞÇİ",
+    namePlaceholder: "Ad Soyad",
+    color: COLORS.primary,
+    tint: "rgba(37,99,235,0.12)",
+  },
+  employer: {
+    title: "İşveren Girişi",
+    subtitle: "İlan açmak ve çalışan bulmak için işveren hesabınla giriş yap veya yeni işveren hesabı oluştur.",
+    badge: "İŞVEREN",
+    namePlaceholder: "Yetkili Ad Soyad",
+    color: COLORS.accent,
+    tint: "rgba(249,115,22,0.14)",
+  },
+};
+
+export function LoginScreen({
+  accountType,
+  onBack,
+  onLogin,
+}: {
+  accountType: AccountType;
+  onBack: () => void;
+  onLogin: (userId: string) => Promise<void>;
+}) {
+  const copy = COPY[accountType];
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -50,8 +79,8 @@ export function LoginScreen({ onLogin }: { onLogin: (userId: string) => Promise<
     try {
       const userId =
         mode === "login"
-          ? await signIn(trimmedEmail, password)
-          : await signUp({ name: name.trim(), email: trimmedEmail, phone: phone.trim(), password });
+          ? await signIn(trimmedEmail, password, accountType)
+          : await signUp({ name: name.trim(), email: trimmedEmail, phone: phone.trim(), password, accountType });
       if (userId) {
         await onLogin(userId);
       } else {
@@ -72,11 +101,22 @@ export function LoginScreen({ onLogin }: { onLogin: (userId: string) => Promise<
   return (
     <div className="w-full h-full flex flex-col overflow-y-auto md:px-40 [@media(max-height:640px)]:[&>*]:shrink-0" style={{ background: COLORS.white }}>
       <StatusBar />
-      <div className="px-6 pt-5">
-        <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 22, color: COLORS.secondary }}>Hoş Geldiniz!</div>
-        <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 13, color: COLORS.muted, marginTop: 4 }}>
-          Hesabınıza giriş yapın veya yeni hesap oluşturun.
-        </div>
+      <div className="px-6 pt-3 flex items-center justify-between">
+        <button
+          onClick={onBack}
+          aria-label="Hesap tipi seçimine dön"
+          className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border"
+          style={{ background: COLORS.white, borderColor: COLORS.border }}
+        >
+          <ArrowLeft size={18} color={COLORS.secondary} />
+        </button>
+        <span className="px-2.5 py-1 rounded-full flex items-center gap-1" style={{ background: copy.tint, color: copy.color, fontFamily: "Poppins", fontWeight: 700, fontSize: 10 }}>
+          {accountType === "employer" ? <Briefcase size={11} /> : <User size={11} />} {copy.badge}
+        </span>
+      </div>
+      <div className="px-6 pt-4">
+        <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 22, color: COLORS.secondary }}>{copy.title}</div>
+        <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 13, color: COLORS.muted, marginTop: 4, lineHeight: 1.5 }}>{copy.subtitle}</div>
       </div>
 
       <div className="px-6 mt-5">
@@ -92,7 +132,7 @@ export function LoginScreen({ onLogin }: { onLogin: (userId: string) => Promise<
                 fontFamily: "Poppins",
                 fontWeight: 600,
                 fontSize: 13,
-                color: mode === m ? COLORS.primary : COLORS.textLight,
+                color: mode === m ? copy.color : COLORS.textLight,
               }}
             >
               {m === "login" ? "Giriş Yap" : "Kayıt Ol"}
@@ -110,7 +150,7 @@ export function LoginScreen({ onLogin }: { onLogin: (userId: string) => Promise<
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={handleEnter}
-                placeholder="Ad Soyad"
+                placeholder={copy.namePlaceholder}
                 className="flex-1 bg-transparent outline-none w-full"
                 style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary }}
               />
@@ -201,9 +241,13 @@ export function LoginScreen({ onLogin }: { onLogin: (userId: string) => Promise<
           onClick={handleSubmit}
           disabled={submitting || !isSupabaseConfigured}
           className="w-full py-3.5 rounded-xl cursor-pointer"
-          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15, opacity: submitting || !isSupabaseConfigured ? 0.7 : 1 }}
+          style={{ background: copy.color, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15, opacity: submitting || !isSupabaseConfigured ? 0.7 : 1 }}
         >
-          {submitting ? "Lütfen bekleyin..." : mode === "login" ? "Giriş Yap" : "Hesap Oluştur"}
+          {submitting ? "Lütfen bekleyin..." : mode === "login" ? "Giriş Yap" : accountType === "employer" ? "İşveren Hesabı Oluştur" : "İşçi Hesabı Oluştur"}
+        </button>
+        <button onClick={onBack} className="w-full mt-3 cursor-pointer" style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>
+          {accountType === "employer" ? "İşçi misin? " : "İşveren misin? "}
+          <span style={{ fontWeight: 600, color: accountType === "employer" ? COLORS.primary : COLORS.accent }}>Hesap tipini değiştir</span>
         </button>
       </div>
     </div>

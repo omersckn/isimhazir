@@ -14,6 +14,7 @@ function toProfile(row: ProfileRow): UserProfile {
     avatar: row.avatar,
     skills: row.skills,
     role: row.role,
+    accountType: row.account_type === "employer" ? "employer" : "worker",
     verified: row.verified,
     balance: row.balance,
     unlockedBadgeIds: row.unlocked_badge_ids,

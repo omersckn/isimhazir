@@ -27,10 +27,14 @@ update public.profiles set role = 'admin' where email = 'YONETICI_EPOSTASI';
 | Katman | Görev |
 | --- | --- |
 | `app/`, `components/` | Arayüz. Supabase'i doğrudan çağırmaz. |
-| `lib/services/` | Kimlik doğrulama, profil, ilan, başvuru ve bildirim işlemleri. |
-| `lib/storage.ts` | Yalnızca cihaza özel tercihler (tema). |
+| `lib/services/` | Kimlik doğrulama, profil, ilan (görseller dahil), başvuru, davet ve bildirim işlemleri. |
+| `components/employer/` | İşveren Panosu: İlanlarım, Başvurular, İşçiler & Davet. |
+| `lib/storage.ts` | Yalnızca cihaza özel tercihler (tema, işçi/işveren modu). |
 | `lib/supabase/` | İstemci ve ortam değişkenleri. |
 | `supabase/migrations/` | Tablolar, tetikleyiciler ve satır bazlı güvenlik (RLS). |
+
+Hesap tipi (`profiles.account_type`: `worker` / `employer`) kayıt sırasında seçilir ve hangi ekranın açılacağını belirler;
+yalnızca yönetici değiştirebilir. Yöneticiler her iki giriş ekranını kullanabilir ve modlar arasında geçebilir.
 
 Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrolü yalnızca düğmeleri gösterip gizler.
 
@@ -43,7 +47,10 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [x] İlan, başvuru ve bildirim şeması (`0002`)
 - [x] İlan, başvuru ve bildirimlerin uygulamada bu tablolara bağlanması
 - [x] Başvuruda otomatik "Başvurunuz İletildi" bildirimi (`0003`, tetikleyici)
-- [ ] Başvuru durumunu yönetici panelinden değiştirme (RLS hazır, arayüz yok)
+- [x] İşveren modu: ilan açma (kapak + galeri, `job-images` bucket), yayından kaldırma, başvuru onay/ret, işçi daveti (`0005`)
+- [x] İşçi / işveren hesap tipi ve tipe özel giriş-kayıt ekranları (`0006`)
+- [ ] İşçinin gelen davetleri görüp yanıtlayacağı ekran (RLS hazır; şu an yalnızca bildirim)
+- [ ] İlan düzenleme formu (RLS hazır)
 - [ ] Bildirim ve başvurular için Realtime (şu an ekran değişiminde yenilenir)
 - [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
 - [ ] Puanlar ve arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)

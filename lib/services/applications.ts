@@ -1,6 +1,17 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { formatDayLabel } from "@/lib/utils";
-import type { Application } from "@/types";
+import type { IncomingApplicationRow } from "@/types/database";
+import type { Application, ApplicationDecision, IncomingApplication } from "@/types";
+
+// Veritabanındaki durum değerlerinin arayüzdeki karşılıkları.
+const STATUS_LABELS: Record<string, string> = {
+  approved: "Kabul Edildi",
+  rejected: "Reddedildi",
+};
+
+export function applicationStatusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? status;
+}
 
 const SELECT = "id, job_id, user_id, status, created_at, jobs(title, company)";
 
@@ -21,7 +32,7 @@ function toApplication(row: ApplicationWithJob): Application {
     title: row.jobs?.title ?? "Kaldırılmış ilan",
     company: row.jobs?.company ?? "",
     date: `Başvuru: ${formatDayLabel(row.created_at)}`,
-    status: row.status,
+    status: applicationStatusLabel(row.status),
   };
 }
 
@@ -47,4 +58,38 @@ export async function applyToJob(jobId: number): Promise<Application> {
     throw error;
   }
   return toApplication(data as ApplicationWithJob);
+}
+
+// İşveren: kendi ilanlarına gelen başvurular, başvuranın herkese açık bilgileriyle (RPC, security definer).
+export async function listIncomingApplications(): Promise<IncomingApplication[]> {
+  const { data, error } = await getSupabase().rpc("list_incoming_applications");
+  if (error) throw error;
+  return (data as IncomingApplicationRow[]).map((row) => ({
+    id: row.id,
+    jobId: row.job_id,
+    jobTitle: row.job_title,
+    jobCategory: row.job_category,
+    status: row.status,
+    date: formatDayLabel(row.created_at),
+    worker: {
+      id: row.worker_id,
+      name: row.worker_name,
+      avatar: row.worker_avatar,
+      bio: row.worker_bio,
+      skills: row.worker_skills ?? [],
+      verified: row.worker_verified,
+      badgeCount: row.worker_badge_count,
+      completedJobs: row.worker_completed_jobs,
+      experience: {},
+      appliedCategories: [],
+      memberSince: "",
+    },
+  }));
+}
+
+// RLS: yalnızca ilan sahibi (veya yönetici). Başvurana bildirim veritabanı tetikleyicisiyle gider (0005).
+export async function updateApplicationStatus(id: number, status: ApplicationDecision): Promise<void> {
+  const { data, error } = await getSupabase().from("applications").update({ status }).eq("id", id).select("id");
+  if (error) throw error;
+  if (data.length === 0) throw new Error("Başvuru güncellenemedi (bulunamadı veya yetki yok).");
 }

@@ -1,5 +1,7 @@
 // supabase/migrations ile elle eşlenen tipler. Proje bağlandıktan sonra şununla üretilebilir:
 // npx supabase gen types typescript --project-id <id> > types/database.ts
+export type AccountType = "worker" | "employer";
+
 export type ProfileRow = {
   id: string;
   email: string;
@@ -9,6 +11,8 @@ export type ProfileRow = {
   avatar: string | null;
   skills: string[];
   role: "worker" | "admin";
+  // 0006 öncesi veritabanlarında bulunmayabilir.
+  account_type?: AccountType;
   verified: boolean;
   balance: number;
   unlocked_badge_ids: number[];
@@ -31,6 +35,10 @@ export type JobRow = {
   date_label: string;
   difficulty: string;
   description: string;
+  owner_id: string | null;
+  cover_image_url: string | null;
+  gallery_urls: string[];
+  is_active: boolean;
   created_at: string;
 };
 
@@ -63,27 +71,73 @@ export type SavedJobRow = {
   created_at: string;
 };
 
+export type InvitationStatus = "pending" | "accepted" | "declined";
+
+export type JobInvitationRow = {
+  id: number;
+  job_id: number;
+  employer_id: string;
+  worker_id: string;
+  message: string;
+  status: InvitationStatus;
+  created_at: string;
+};
+
+export type PublicWorkerRow = {
+  id: string;
+  name: string;
+  avatar: string | null;
+  bio: string;
+  skills: string[];
+  verified: boolean;
+  badge_count: number;
+  completed_jobs: number;
+  experience: Record<string, number>;
+  applied_categories: string[];
+  member_since: string;
+};
+
+export type IncomingApplicationRow = {
+  id: number;
+  job_id: number;
+  job_title: string;
+  job_category: string;
+  status: string;
+  created_at: string;
+  worker_id: string;
+  worker_name: string;
+  worker_avatar: string | null;
+  worker_bio: string;
+  worker_skills: string[];
+  worker_verified: boolean;
+  worker_badge_count: number;
+  worker_completed_jobs: number;
+};
+
 export type Database = {
   public: {
     Tables: {
       profiles: {
         Row: ProfileRow;
         Insert: never;
-        Update: Partial<Omit<ProfileRow, "id" | "email" | "created_at">>;
+        Update: Partial<Omit<ProfileRow, "id" | "email" | "created_at" | "account_type">>;
         Relationships: [];
       };
       jobs: {
         Row: JobRow;
-        Insert: Omit<JobRow, "id" | "created_at" | "rating" | "reviews" | "distance_km" | "description"> &
-          Partial<Pick<JobRow, "rating" | "reviews" | "distance_km" | "description">>;
-        Update: Partial<Omit<JobRow, "id" | "created_at">>;
+        Insert: Omit<
+          JobRow,
+          "id" | "created_at" | "rating" | "reviews" | "distance_km" | "description" | "owner_id" | "cover_image_url" | "gallery_urls" | "is_active"
+        > &
+          Partial<Pick<JobRow, "rating" | "reviews" | "distance_km" | "description" | "cover_image_url" | "gallery_urls" | "is_active">>;
+        Update: Partial<Omit<JobRow, "id" | "created_at" | "owner_id">>;
         Relationships: [];
       };
       applications: {
         Row: ApplicationRow;
         // user_id veritabanında auth.uid() ile, status 'İnceleniyor' ile dolar.
         Insert: { job_id: number };
-        Update: { status?: string };
+        Update: { status?: "approved" | "rejected" };
         Relationships: [
           {
             foreignKeyName: "applications_job_id_fkey";
@@ -112,10 +166,19 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      job_invitations: {
+        Row: JobInvitationRow;
+        Insert: { job_id: number; worker_id: string; message?: string };
+        Update: { status?: InvitationStatus };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
       withdraw_balance: { Args: Record<string, never>; Returns: undefined };
+      list_workers: { Args: Record<string, never>; Returns: PublicWorkerRow[] };
+      list_incoming_applications: { Args: Record<string, never>; Returns: IncomingApplicationRow[] };
+      is_employer_account: { Args: Record<string, never>; Returns: boolean };
     };
   };
 };

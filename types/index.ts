@@ -1,5 +1,8 @@
 import type React from "react";
 import { ALL_BADGES } from "@/data/badges";
+import type { AccountType } from "@/types/database";
+
+export type { AccountType };
 
 export type ToastState = { message: string; icon: React.ReactNode } | null;
 
@@ -13,6 +16,8 @@ export interface UserProfile {
   name: string;
   phone: string;
   role: "admin" | "worker";
+  // Hangi deneyimin açılacağını belirler; yalnızca yönetici değiştirebilir.
+  accountType: AccountType;
   avatar: string | null;
   bio: string;
   skills: string[];
@@ -22,7 +27,7 @@ export interface UserProfile {
   balance: number;
 }
 
-export type ProfilePatch = Partial<Omit<UserProfile, "id" | "email">>;
+export type ProfilePatch = Partial<Omit<UserProfile, "id" | "email" | "accountType">>;
 
 export interface Job {
   id: number;
@@ -39,9 +44,46 @@ export interface Job {
   date: string;
   difficulty: string;
   description: string;
+  // null: yönetici/örnek ilan.
+  ownerId: string | null;
+  coverImageUrl: string | null;
+  galleryUrls: string[];
+  isActive: boolean;
 }
 
-export type NewJob = Omit<Job, "id">;
+export type NewJob = Omit<Job, "id" | "ownerId" | "isActive" | "coverImageUrl" | "galleryUrls"> & {
+  coverImageUrl?: string | null;
+  galleryUrls?: string[];
+};
+
+// İşverenin görebildiği herkese açık işçi bilgileri (telefon/e-posta/bakiye yok).
+export interface PublicWorker {
+  id: string;
+  name: string;
+  avatar: string | null;
+  bio: string;
+  skills: string[];
+  verified: boolean;
+  badgeCount: number;
+  completedJobs: number;
+  // Kategori -> onaylanmış iş sayısı
+  experience: Record<string, number>;
+  appliedCategories: string[];
+  memberSince: string;
+}
+
+export type ApplicationDecision = "approved" | "rejected";
+
+export interface IncomingApplication {
+  id: number;
+  jobId: number;
+  jobTitle: string;
+  jobCategory: string;
+  // Ham değer: "İnceleniyor" | "approved" | "rejected"
+  status: string;
+  date: string;
+  worker: PublicWorker;
+}
 
 export interface Application {
   id: number;

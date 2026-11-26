@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import type { AccountType } from "@/types/database";
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "E-posta veya şifre hatalı. Lütfen tekrar deneyin.",
@@ -11,26 +12,59 @@ const ERROR_MESSAGES: Record<string, string> = {
   signup_disabled: "Yeni kayıtlar şu anda kapalı.",
   over_request_rate_limit: "Çok fazla deneme yapıldı. Biraz sonra tekrar deneyin.",
   over_email_send_rate_limit: "Çok fazla e-posta istendi. Biraz sonra tekrar deneyin.",
+  account_is_employer: "Bu hesap bir işveren hesabıdır. Lütfen geri dönüp İşveren girişini kullanın.",
+  account_is_worker: "Bu hesap bir işçi hesabıdır. Lütfen geri dönüp İşçi girişini kullanın.",
 };
+
+// Yanlış giriş ekranından gelen hesap. Oturum kapatılmış olarak fırlatılır.
+export class AccountTypeMismatchError extends Error {
+  code: string;
+  constructor(actual: AccountType) {
+    super(actual === "employer" ? "Hesap işveren hesabı" : "Hesap işçi hesabı");
+    this.code = actual === "employer" ? "account_is_employer" : "account_is_worker";
+  }
+}
 
 export function authErrorMessage(error: unknown): string {
   const code = (error as { code?: string } | null)?.code;
   return (code && ERROR_MESSAGES[code]) || "İşlem tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin.";
 }
 
-export async function signIn(email: string, password: string): Promise<string> {
-  const { data, error } = await getSupabase().auth.signInWithPassword({ email, password });
+// Giriş, seçilen hesap tipine göre yapılır; profil başka tipteyse oturum kapatılıp hata fırlatılır.
+// Yöneticiler her iki ekrandan da girebilir. Asıl yetki kontrolü veritabanındadır (RLS).
+export async function signIn(email: string, password: string, expected: AccountType): Promise<string> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
+
+  // select("*"): 0006 çalıştırılmamış veritabanında account_type yoksa da hata vermez (işçi sayılır).
+  const { data: profile, error: profileError } = await supabase.from("profiles").select("*").eq("id", data.user.id).single();
+  if (profileError) {
+    await supabase.auth.signOut({ scope: "local" });
+    throw profileError;
+  }
+  const actual: AccountType = profile.account_type === "employer" ? "employer" : "worker";
+  if (profile.role !== "admin" && actual !== expected) {
+    await supabase.auth.signOut({ scope: "local" });
+    throw new AccountTypeMismatchError(actual);
+  }
   return data.user.id;
 }
 
 // E-posta doğrulaması açıksa oturum oluşmaz ve null döner.
-export async function signUp(input: { name: string; email: string; phone: string; password: string }): Promise<string | null> {
+// Hesap tipi kayıt verisiyle gönderilir; veritabanı yalnızca 'worker' / 'employer' kabul eder (0006).
+export async function signUp(input: {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  accountType: AccountType;
+}): Promise<string | null> {
   const { data, error } = await getSupabase().auth.signUp({
     email: input.email,
     password: input.password,
     options: {
-      data: { name: input.name, phone: input.phone },
+      data: { name: input.name, phone: input.phone, account_type: input.accountType },
       emailRedirectTo: window.location.origin,
     },
   });
