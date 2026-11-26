@@ -11,6 +11,7 @@ import { getProfile, updateProfile, withdrawBalance } from "@/lib/services/profi
 import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
 import { AlreadyAppliedError, applyToJob, listMyApplications } from "@/lib/services/applications";
 import { listMyNotifications, markNotificationsRead, sendSystemNotification } from "@/lib/services/notifications";
+import { listSavedJobIds, saveJob, unsaveJob } from "@/lib/services/savedJobs";
 import { resizeImage } from "@/lib/utils";
 import { PAST_JOBS } from "@/data/jobs";
 import { MESSAGES } from "@/data/messages";
@@ -64,6 +65,8 @@ export default function App() {
   const [activeChat, setActiveChat] = useState<any>(null);
   const [jobRatings, setJobRatings] = useState<Record<number, JobRating>>({});
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
+  // Oturum açıldıktan sonraki ilk yükleme bitene kadar true.
+  const [dataLoading, setDataLoading] = useState(true);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastState>(null);
   const [showWallet, setShowWallet] = useState(false);
@@ -102,18 +105,26 @@ export default function App() {
     dataVersion.current += 1;
   };
   const applyingJobIds = useRef(new Set<number>());
+  const savingFavoriteIds = useRef(new Set<number>());
+  // Her çıkışta artar; önceki oturumdan geç gelen yanıtlar yeni oturumu etkilemez.
+  const sessionEpoch = useRef(0);
 
   const loadUserData = (userId: string, silent = false) => {
     const version = dataVersion.current;
-    Promise.all([listJobs(), listMyApplications(userId), listMyNotifications(userId)])
-      .then(([nextJobs, nextApps, nextNotifs]) => {
+    const epoch = sessionEpoch.current;
+    Promise.all([listJobs(), listMyApplications(userId), listMyNotifications(userId), listSavedJobIds(userId)])
+      .then(([nextJobs, nextApps, nextNotifs, savedIds]) => {
         if (dataVersion.current !== version) return;
         setJobs(nextJobs);
         setApplications(nextApps);
         setNotifications(nextNotifs);
+        setFavorites(Object.fromEntries(savedIds.map((id) => [id, true])));
       })
       .catch(() => {
         if (!silent) showToast("Veriler yüklenemedi", errorIcon);
+      })
+      .finally(() => {
+        if (!silent && sessionEpoch.current === epoch) setDataLoading(false);
       });
   };
 
@@ -175,10 +186,13 @@ export default function App() {
     setShowWallet(false);
     setShowModeratorPanel(false);
     touchData();
+    sessionEpoch.current += 1;
+    setDataLoading(true);
     setJobs([]);
     setApplications([]);
     setNotifications([]);
     applyingJobIds.current.clear();
+    savingFavoriteIds.current.clear();
     applyUser(EMPTY_USER);
     setScreen("login");
   };
@@ -214,15 +228,36 @@ export default function App() {
     setScreen("chatDetail");
   };
 
-  const toggleFavorite = (jobId: number) => {
-    const isFav = !!favorites[jobId];
+  const setFavorite = (jobId: number, saved: boolean) => {
     setFavorites((prev) => {
       const next = { ...prev };
-      if (isFav) delete next[jobId];
-      else next[jobId] = true;
+      if (saved) next[jobId] = true;
+      else delete next[jobId];
       return next;
     });
+  };
+
+  // Arayüzü hemen güncelle; kayıt başarısızsa eski hâline döndür.
+  const toggleFavorite = async (jobId: number) => {
+    if (!user.id || savingFavoriteIds.current.has(jobId)) return;
+    const userId = user.id;
+    const epoch = sessionEpoch.current;
+    const isFav = !!favorites[jobId];
+    savingFavoriteIds.current.add(jobId);
+    touchData();
+    setFavorite(jobId, !isFav);
     showToast(isFav ? "Kaydedilenlerden çıkarıldı" : "İlan kaydedildi", !isFav ? <Heart size={14} color="#FFFFFF" fill="#FFFFFF" /> : null);
+    try {
+      if (isFav) await unsaveJob(userId, jobId);
+      else await saveJob(userId, jobId);
+    } catch {
+      if (sessionEpoch.current !== epoch) return;
+      touchData();
+      setFavorite(jobId, isFav);
+      showToast(isFav ? "İlan kaydedilenlerden çıkarılamadı" : "İlan kaydedilemedi", errorIcon);
+    } finally {
+      savingFavoriteIds.current.delete(jobId);
+    }
   };
 
   const messageEmployer = (job: any) => {
@@ -328,6 +363,7 @@ export default function App() {
     setJobs((prev) => prev.filter((j) => j.id !== jobId));
     // Başvurular veritabanında "on delete cascade" ile silinir.
     setApplications((prev) => prev.filter((a) => a.jobId !== jobId));
+    setFavorite(jobId, false);
     showToast("İlan silindi", <Trash2 size={14} color="#FFFFFF" />);
   };
 
@@ -496,6 +532,7 @@ export default function App() {
           <WorkerHomeScreen
             user={user}
             jobs={jobs}
+            loading={dataLoading}
             unreadCount={unreadNotifCount}
             onOpenJob={openJob}
             onNavigate={navigate}

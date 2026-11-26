@@ -57,6 +57,12 @@ export type NotificationReadRow = {
   read_at: string;
 };
 
+export type SavedJobRow = {
+  user_id: string;
+  job_id: number;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -97,6 +103,12 @@ export type Database = {
       notification_reads: {
         Row: NotificationReadRow;
         Insert: { notification_id: number; user_id?: string };
+        Update: never;
+        Relationships: [];
+      };
+      saved_jobs: {
+        Row: SavedJobRow;
+        Insert: { job_id: number; user_id?: string };
         Update: never;
         Relationships: [];
       };

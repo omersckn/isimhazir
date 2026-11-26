@@ -20,6 +20,7 @@ import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { FilterModal } from "@/components/worker/FilterModal";
 import { JobCard } from "@/components/worker/JobCard";
+import { JobListSkeleton } from "@/components/worker/JobCardSkeleton";
 import { LeaderboardModal } from "@/components/worker/LeaderboardModal";
 import { MapView } from "@/components/worker/MapView";
 import { RadarView } from "@/components/worker/RadarView";
@@ -27,6 +28,7 @@ import { RadarView } from "@/components/worker/RadarView";
 export function WorkerHomeScreen({
   user,
   jobs,
+  loading = false,
   unreadCount,
   onOpenJob,
   onNavigate,
@@ -253,7 +255,9 @@ export function WorkerHomeScreen({
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 mt-2.5 pb-24 [@media(max-height:640px)]:flex-none [@media(max-height:640px)]:overflow-visible">
-        {viewMode === "map" ? (
+        {loading ? (
+          <JobListSkeleton />
+        ) : viewMode === "map" ? (
           <MapView jobs={filteredJobs} onOpenJob={onOpenJob} />
         ) : viewMode === "radar" ? (
           <RadarView jobs={filteredJobs} onOpenJob={onOpenJob} />

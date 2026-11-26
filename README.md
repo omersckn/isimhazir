@@ -45,7 +45,8 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [x] Başvuruda otomatik "Başvurunuz İletildi" bildirimi (`0003`, tetikleyici)
 - [ ] Başvuru durumunu yönetici panelinden değiştirme (RLS hazır, arayüz yok)
 - [ ] Bildirim ve başvurular için Realtime (şu an ekran değişiminde yenilenir)
-- [ ] Kaydedilen ilanlar, puanlar ve arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)
+- [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
+- [ ] Puanlar ve arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)
 - [ ] Mesajlar, liderlik tablosu, kazanç geçmişi ve tamamlanan işler (şu an `data/` altında sabit)
 - [ ] Profil fotoğraflarının Supabase Storage'a taşınması
 - [ ] Şifre sıfırlama akışı
