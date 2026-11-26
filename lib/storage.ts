@@ -1,19 +1,17 @@
-import { DEFAULT_JOBS } from "@/data/jobs";
-import { DEFAULT_NOTIFICATIONS } from "@/data/notifications";
-
 // ---------------------------------------------------------------------------
-// Kalıcı Depolama Anahtarları ve Yardımcıları
+// Yalnızca cihaza özel tercihler localStorage'da tutulur.
+// İlan, başvuru ve bildirimler Supabase'tedir (lib/services/).
 // ---------------------------------------------------------------------------
 export const THEME_STORAGE_KEY = "isimhazir_theme";
-const NOTIFS_STORAGE_KEY = "isimhazir_notifications_v3";
-const JOBS_STORAGE_KEY = "isimhazir_jobs_v2";
-const APPS_STORAGE_KEY = "isimhazir_applications_v3";
-// Eski sürümden kalan, düz metin şifre ve e-posta içeren kayıtlar.
+// Eski sürümlerden kalan kayıtlar (düz metin şifre/e-posta, cihaza bağlı ilan/başvuru/bildirim).
 const LEGACY_STORAGE_KEYS = [
   "isimhazir_users",
   "isimhazir_session",
   "isimhazir_notifications_v2",
   "isimhazir_applications_v2",
+  "isimhazir_notifications_v3",
+  "isimhazir_jobs_v2",
+  "isimhazir_applications_v3",
 ];
 
 export function safeGetItem(key: string): string | null {
@@ -42,61 +40,4 @@ export function purgeLegacyData(): void {
   } catch {
     // yoksay
   }
-}
-
-export function loadJobs(): any[] {
-  const raw = safeGetItem(JOBS_STORAGE_KEY);
-  if (!raw) {
-    safeSetItem(JOBS_STORAGE_KEY, JSON.stringify(DEFAULT_JOBS));
-    return DEFAULT_JOBS;
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return DEFAULT_JOBS;
-    // Boş liste geçerlidir (yönetici tüm ilanları silmiş olabilir).
-    // Kayıtlı örnek ilanların eski tarihlerini güncel tarihlerle değiştir.
-    return parsed.map((job) => {
-      const sample = DEFAULT_JOBS.find((d) => d.id === job.id);
-      return sample ? { ...job, date: sample.date } : job;
-    });
-  } catch {
-    return DEFAULT_JOBS;
-  }
-}
-
-export function saveJobs(jobs: any[]) {
-  safeSetItem(JOBS_STORAGE_KEY, JSON.stringify(jobs));
-}
-
-export function loadNotifications(): any[] {
-  const raw = safeGetItem(NOTIFS_STORAGE_KEY);
-  if (!raw) {
-    safeSetItem(NOTIFS_STORAGE_KEY, JSON.stringify(DEFAULT_NOTIFICATIONS));
-    return DEFAULT_NOTIFICATIONS;
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_NOTIFICATIONS;
-  } catch {
-    return DEFAULT_NOTIFICATIONS;
-  }
-}
-
-export function saveNotifications(list: any[]) {
-  safeSetItem(NOTIFS_STORAGE_KEY, JSON.stringify(list));
-}
-
-export function loadApplications(): any[] {
-  const raw = safeGetItem(APPS_STORAGE_KEY);
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveApplications(list: any[]) {
-  safeSetItem(APPS_STORAGE_KEY, JSON.stringify(list));
 }

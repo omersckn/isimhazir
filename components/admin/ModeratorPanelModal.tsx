@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, CheckCircle2, X, Wallet, ShieldAlert } from "lucide-react";
-import type { ProfilePatch, ShowToast, UserProfile } from "@/types";
+import type { Job, NewJob, ProfilePatch, ShowToast, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { listProfiles, updateProfile } from "@/lib/services/profiles";
 import { ALL_BADGE_IDS } from "@/data/badges";
@@ -24,16 +24,27 @@ export function ModeratorPanelModal({
   currentUser: UserProfile;
   onClose: () => void;
   onSyncCurrentUser: (updated: UserProfile) => void;
-  onSendSystemNotification: (title: string, desc: string, target: string) => void;
-  jobs: any[];
-  onAddJob: (newJob: any) => void;
-  onDeleteJob: (jobId: number) => void;
+  onSendSystemNotification: (title: string, desc: string, target: string) => Promise<boolean>;
+  jobs: Job[];
+  onAddJob: (newJob: NewJob) => Promise<boolean>;
+  onDeleteJob: (jobId: number) => Promise<void>;
   showToast: ShowToast;
 }) {
   const [activeTab, setActiveTab] = useState<"users" | "announce" | "jobs">("users");
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [selectedId, setSelectedId] = useState(currentUser.id);
   const [saving, setSaving] = useState(false);
+  // Duyuru/ilan isteği sürerken aynı düğmeye tekrar basılmasını engeller.
+  const submitting = useRef(false);
+  const runOnce = async (task: () => Promise<void>) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    try {
+      await task();
+    } finally {
+      submitting.current = false;
+    }
+  };
 
   // Duyuru state'leri
   const [annTitle, setAnnTitle] = useState("Sistem Duyurusu");
@@ -129,8 +140,9 @@ export function ModeratorPanelModal({
       showToast("Lütfen başlık ve mesaj girin", <X size={14} color="#FFFFFF" />);
       return;
     }
-    onSendSystemNotification(annTitle.trim(), annDesc.trim(), annTarget);
-    setAnnDesc("");
+    runOnce(async () => {
+      if (await onSendSystemNotification(annTitle.trim(), annDesc.trim(), annTarget)) setAnnDesc("");
+    });
   };
 
   const handleCreateJob = () => {
@@ -138,8 +150,7 @@ export function ModeratorPanelModal({
       showToast("İlan başlığı ve şirket adı zorunludur", <X size={14} color="#FFFFFF" />);
       return;
     }
-    const newJob = {
-      id: Date.now(),
+    const newJob: NewJob = {
       title: jobTitle.trim(),
       company: jobCompany.trim(),
       location: jobLocation.trim() || "İstanbul",
@@ -154,9 +165,15 @@ export function ModeratorPanelModal({
       difficulty: "Orta",
       description: `${jobCompany.trim()} bünyesinde görev alacak çalışma arkadaşı arıyoruz.`,
     };
-    onAddJob(newJob);
-    setJobTitle("");
-    setJobCompany("");
+    runOnce(async () => {
+      if (!(await onAddJob(newJob))) return;
+      setJobTitle("");
+      setJobCompany("");
+    });
+  };
+
+  const handleDeleteJob = (jobId: number) => {
+    runOnce(() => onDeleteJob(jobId));
   };
 
   return (
@@ -255,7 +272,7 @@ export function ModeratorPanelModal({
               jobPay={jobPay}
               setJobPay={setJobPay}
               handleCreateJob={handleCreateJob}
-              onDeleteJob={onDeleteJob}
+              onDeleteJob={handleDeleteJob}
             />
           )}
         </div>

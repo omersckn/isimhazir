@@ -41,4 +41,29 @@ export interface Job {
   description: string;
 }
 
+export type NewJob = Omit<Job, "id">;
+
+export interface Application {
+  id: number;
+  jobId: number;
+  userId: string;
+  title: string;
+  company: string;
+  date: string;
+  status: string;
+}
+
+export interface AppNotification {
+  id: number;
+  type: string;
+  title: string;
+  desc: string;
+  time: string;
+  // "all": herkese açık duyuru; aksi hâlde hedef kullanıcının id'si.
+  target: string;
+  unread: boolean;
+  isSystem: boolean;
+  company?: string;
+}
+
 export type BadgeView = (typeof ALL_BADGES)[number] & { unlocked: boolean };

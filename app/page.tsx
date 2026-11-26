@@ -3,26 +3,17 @@
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
-import type { JobRating, ProfilePatch, ToastState, UserProfile } from "@/types";
-import {
-  THEME_STORAGE_KEY,
-  loadApplications,
-  loadJobs,
-  loadNotifications,
-  purgeLegacyData,
-  safeGetItem,
-  safeSetItem,
-  saveApplications,
-  saveJobs,
-  saveNotifications,
-} from "@/lib/storage";
+import type { AppNotification, Application, Job, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
+import { THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
 import { getProfile, updateProfile, withdrawBalance } from "@/lib/services/profiles";
+import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
+import { AlreadyAppliedError, applyToJob, listMyApplications } from "@/lib/services/applications";
+import { listMyNotifications, markNotificationsRead, sendSystemNotification } from "@/lib/services/notifications";
 import { resizeImage } from "@/lib/utils";
-import { DEFAULT_JOBS, PAST_JOBS } from "@/data/jobs";
+import { PAST_JOBS } from "@/data/jobs";
 import { MESSAGES } from "@/data/messages";
-import { DEFAULT_NOTIFICATIONS } from "@/data/notifications";
 import { ModeratorPanelModal } from "@/components/admin/ModeratorPanelModal";
 import { LoginScreen } from "@/components/auth/LoginScreen";
 import { OnboardingScreen } from "@/components/auth/OnboardingScreen";
@@ -64,9 +55,10 @@ export default function App() {
   const [screen, setScreen] = useState("splash");
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [user, setUser] = useState<UserProfile>(EMPTY_USER);
-  const [jobs, setJobs] = useState<any[]>(DEFAULT_JOBS);
-  const [notifications, setNotifications] = useState<any[]>(DEFAULT_NOTIFICATIONS);
-  const [applications, setApplications] = useState<any[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  // Yalnızca oturumdaki kullanıcıya ait kayıtlar (sorgu düzeyinde süzülür).
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [applications, setApplications] = useState<Application[]>([]);
 
   const [activeJob, setActiveJob] = useState<any>(null);
   const [activeChat, setActiveChat] = useState<any>(null);
@@ -98,13 +90,55 @@ export default function App() {
       });
   };
 
+  const showToast = (message: string, icon: React.ReactNode = null) => setToast({ message, icon });
+
+  const errorIcon = <X size={14} color="#FFFFFF" />;
+  const okIcon = <CheckCircle2 size={14} color="#FFFFFF" />;
+
+  // İlan/başvuru/bildirim için aynı koruma: her yerel değişiklik sürümü artırır,
+  // o sırada yolda olan eski yükleme yanıtı yok sayılır.
+  const dataVersion = useRef(0);
+  const touchData = () => {
+    dataVersion.current += 1;
+  };
+  const applyingJobIds = useRef(new Set<number>());
+
+  const loadUserData = (userId: string, silent = false) => {
+    const version = dataVersion.current;
+    Promise.all([listJobs(), listMyApplications(userId), listMyNotifications(userId)])
+      .then(([nextJobs, nextApps, nextNotifs]) => {
+        if (dataVersion.current !== version) return;
+        setJobs(nextJobs);
+        setApplications(nextApps);
+        setNotifications(nextNotifs);
+      })
+      .catch(() => {
+        if (!silent) showToast("Veriler yüklenemedi", errorIcon);
+      });
+  };
+
+  const refreshNotifications = (userId: string) => {
+    const version = dataVersion.current;
+    listMyNotifications(userId)
+      .then((next) => {
+        if (dataVersion.current === version) setNotifications(next);
+      })
+      .catch(() => {
+        // Eldeki veriyle devam edilir.
+      });
+  };
+
   useEffect(() => {
     purgeLegacyData();
     if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
-    setJobs(loadJobs());
-    setNotifications(loadNotifications());
-    setApplications(loadApplications());
   }, []);
+
+  // Oturum açılınca (giriş veya geri yükleme) verileri getir.
+  useEffect(() => {
+    if (user.id) loadUserData(user.id);
+    // loadUserData yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id]);
 
   useEffect(() => {
     if (screen !== "splash") return;
@@ -140,6 +174,11 @@ export default function App() {
     setSearchHistory([]);
     setShowWallet(false);
     setShowModeratorPanel(false);
+    touchData();
+    setJobs([]);
+    setApplications([]);
+    setNotifications([]);
+    applyingJobIds.current.clear();
     applyUser(EMPTY_USER);
     setScreen("login");
   };
@@ -158,17 +197,7 @@ export default function App() {
     }
   }, [toast]);
 
-  const showToast = (message: string, icon: React.ReactNode = null) => setToast({ message, icon });
-
-  // Aktif kullanıcıya ait bildirimler
-  // Genel ("all") bildirimlerde okunma durumu kullanıcı bazında readBy listesinde tutulur.
-  const userNotifications = notifications
-    .filter((n) => n.target === "all" || (user.id && n.target === user.id))
-    .map((n) => (n.target === "all" ? { ...n, unread: !(n.readBy || []).includes(user.id) } : n));
-  const unreadNotifCount = userNotifications.filter((n) => n.unread).length;
-
-  // Aktif kullanıcıya ait başvurular
-  const userApplications = applications.filter((a) => user.id && a.userId === user.id);
+  const unreadNotifCount = notifications.filter((n) => n.unread).length;
 
   const toggleDarkMode = (val: boolean) => {
     setIsDarkMode(val);
@@ -209,88 +238,96 @@ export default function App() {
     openChat(chat);
   };
 
-  const submitJobApplication = (job: any) => {
-    if (!job) return;
-    const already = userApplications.some((a) => a.jobId === job.id);
-    if (!already && user.id) {
-      const newApp = {
-        id: Date.now(),
-        jobId: job.id,
-        userId: user.id,
-        title: job.title,
-        company: job.company,
-        date: "Başvuru: Bugün",
-        status: "İnceleniyor",
-      };
-      const nextApps = [newApp, ...applications];
-      setApplications(nextApps);
-      saveApplications(nextApps);
-
-      const newNotif = {
-        id: Date.now() + 1,
-        type: "applications",
-        title: "Başvurunuz İletildi",
-        desc: `${job.company} - ${job.title} ilanına başvurunuz alındı.`,
-        time: "Şimdi",
-        target: user.id,
-        unread: true,
-        isSystem: false,
-      };
-      const nextNotifs = [newNotif, ...notifications];
-      setNotifications(nextNotifs);
-      saveNotifications(nextNotifs);
+  const submitJobApplication = async (job: Job) => {
+    if (!job || !user.id) return;
+    const userId = user.id;
+    if (!applications.some((a) => a.jobId === job.id)) {
+      // Çift tıklamada ikinci istek gönderilmez.
+      if (applyingJobIds.current.has(job.id)) return;
+      applyingJobIds.current.add(job.id);
+      try {
+        const created = await applyToJob(job.id);
+        touchData();
+        setApplications((prev) => [created, ...prev.filter((a) => a.id !== created.id)]);
+      } catch (err) {
+        if (!(err instanceof AlreadyAppliedError)) {
+          showToast("Başvuru gönderilemedi, tekrar deneyin", errorIcon);
+          return;
+        }
+        // Başka bir cihazdan başvurulmuş; listeyi eşitle.
+        loadUserData(userId, true);
+      } finally {
+        applyingJobIds.current.delete(job.id);
+      }
+      // "Başvurunuz İletildi" bildirimi veritabanı tetikleyicisiyle oluşur (0003).
+      refreshNotifications(userId);
     }
     setActiveJob(job);
     setScreen("applicationSuccess");
     showToast("Başvurunuz gönderildi", <CheckCircle2 size={14} color="#FFFFFF" />);
   };
 
-  const sendSystemNotification = (title: string, desc: string, target: string) => {
-    const newNotif = {
-      id: Date.now(),
-      type: "system",
-      title,
-      desc,
-      time: "Şimdi",
-      target: target || "all",
-      unread: true,
-      isSystem: true,
-    };
-    const next = [newNotif, ...notifications];
-    setNotifications(next);
-    saveNotifications(next);
-    showToast("Bildirim başarıyla yayınlandı!", <Bell size={14} color="#FFFFFF" />);
-  };
-
-  const markReadForCurrentUser = (n: any) => {
-    if (n.target !== "all") return { ...n, unread: false };
-    const readBy: string[] = n.readBy || [];
-    return readBy.includes(user.id) ? n : { ...n, readBy: [...readBy, user.id] };
-  };
-
-  const markAllNotificationsRead = () => {
-    const next = notifications.map((n) => {
-      if (n.target === "all" || (user.id && n.target === user.id)) {
-        return markReadForCurrentUser(n);
+  const handleSendNotification = async (title: string, desc: string, target: string): Promise<boolean> => {
+    try {
+      const created = await sendSystemNotification({ title, body: desc, target: target || "all" });
+      if (created.target === "all" || created.target === user.id) {
+        touchData();
+        setNotifications((prev) => [created, ...prev]);
       }
-      return n;
-    });
-    setNotifications(next);
-    saveNotifications(next);
-    showToast("Tüm bildirimler okundu işaretlendi", <CheckCircle2 size={14} color="#FFFFFF" />);
+      showToast("Bildirim başarıyla yayınlandı!", <Bell size={14} color="#FFFFFF" />);
+      return true;
+    } catch {
+      showToast("Bildirim gönderilemedi", errorIcon);
+      return false;
+    }
   };
 
-  const handleAddJob = (newJob: any) => {
-    const next = [newJob, ...jobs];
-    setJobs(next);
-    saveJobs(next);
-    showToast("Yeni iş ilanı yayına alındı!", <CheckCircle2 size={14} color="#FFFFFF" />);
+  // Arayüzü hemen güncelle; kayıt başarısızsa okunmamış hâle geri al.
+  const markRead = async (ids: number[]): Promise<boolean> => {
+    if (!user.id || ids.length === 0) return true;
+    const idSet = new Set(ids);
+    touchData();
+    setNotifications((prev) => prev.map((n) => (idSet.has(n.id) ? { ...n, unread: false } : n)));
+    try {
+      await markNotificationsRead(user.id, ids);
+      return true;
+    } catch {
+      touchData();
+      setNotifications((prev) => prev.map((n) => (idSet.has(n.id) ? { ...n, unread: true } : n)));
+      return false;
+    }
   };
 
-  const handleDeleteJob = (jobId: number) => {
-    const next = jobs.filter((j) => j.id !== jobId);
-    setJobs(next);
-    saveJobs(next);
+  const markAllNotificationsRead = async () => {
+    const ok = await markRead(notifications.filter((n) => n.unread).map((n) => n.id));
+    if (ok) showToast("Tüm bildirimler okundu işaretlendi", <CheckCircle2 size={14} color="#FFFFFF" />);
+    else showToast("Bildirimler güncellenemedi", errorIcon);
+  };
+
+  const handleAddJob = async (newJob: NewJob): Promise<boolean> => {
+    try {
+      const created = await createJob(newJob);
+      touchData();
+      setJobs((prev) => [created, ...prev]);
+      showToast("Yeni iş ilanı yayına alındı!", <CheckCircle2 size={14} color="#FFFFFF" />);
+      return true;
+    } catch {
+      showToast("İlan yayınlanamadı", errorIcon);
+      return false;
+    }
+  };
+
+  const handleDeleteJob = async (jobId: number) => {
+    try {
+      await deleteJob(jobId);
+    } catch {
+      showToast("İlan silinemedi", errorIcon);
+      return;
+    }
+    touchData();
+    setJobs((prev) => prev.filter((j) => j.id !== jobId));
+    // Başvurular veritabanında "on delete cascade" ile silinir.
+    setApplications((prev) => prev.filter((a) => a.jobId !== jobId));
     showToast("İlan silindi", <Trash2 size={14} color="#FFFFFF" />);
   };
 
@@ -309,9 +346,6 @@ export default function App() {
   const addToCalendar = (item: any) => {
     showToast(`${item.title} takviminize eklendi!`, <CalendarPlus size={14} color="#FFFFFF" />);
   };
-
-  const errorIcon = <X size={14} color="#FFFFFF" />;
-  const okIcon = <CheckCircle2 size={14} color="#FFFFFF" />;
 
   // Arayüzü hemen güncelle, ardından kaydet; kayıt başarısızsa sunucudaki hâle dön.
   const saveProfile = async (patch: ProfilePatch): Promise<boolean> => {
@@ -400,7 +434,10 @@ export default function App() {
   };
 
   const navigate = (key: string) => {
-    if (user.id) refreshUser(user.id);
+    if (user.id) {
+      refreshUser(user.id);
+      loadUserData(user.id, true);
+    }
     if (key === "home") setScreen("workerHome");
     if (key === "jobs") setScreen("applications");
     if (key === "chat") setScreen("messages");
@@ -420,10 +457,8 @@ export default function App() {
     if (map[key]) setScreen(map[key]);
   };
 
-  const openNotification = (n: any) => {
-    const next = notifications.map((item) => (item.id === n.id ? markReadForCurrentUser(item) : item));
-    setNotifications(next);
-    saveNotifications(next);
+  const openNotification = (n: AppNotification) => {
+    if (n.unread) markRead([n.id]);
 
     if (n.type === "chat" && n.company) {
       const chat = MESSAGES.find((m) => m.name === n.company);
@@ -491,7 +526,7 @@ export default function App() {
         {screen === "chatDetail" && activeChat && <ChatDetailScreen chat={activeChat} onBack={() => setScreen("messages")} />}
         {screen === "notifications" && (
           <NotificationsScreen
-            notifications={userNotifications}
+            notifications={notifications}
             unreadCount={unreadNotifCount}
             onNavigate={navigate}
             onOpenNotification={openNotification}
@@ -501,7 +536,7 @@ export default function App() {
         {screen === "applications" && (
           <ApplicationsScreen
             jobs={jobs}
-            applications={userApplications}
+            applications={applications}
             unreadCount={unreadNotifCount}
             onNavigate={navigate}
             jobRatings={jobRatings}
@@ -570,7 +605,7 @@ export default function App() {
             currentUser={user}
             onClose={() => setShowModeratorPanel(false)}
             onSyncCurrentUser={applyUser}
-            onSendSystemNotification={sendSystemNotification}
+            onSendSystemNotification={handleSendNotification}
             jobs={jobs}
             onAddJob={handleAddJob}
             onDeleteJob={handleDeleteJob}

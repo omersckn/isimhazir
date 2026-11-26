@@ -21,3 +21,29 @@ export async function resizeImage(file: File, size = 256): Promise<string> {
 }
 
 export const parsePay = (payStr: string) => parseInt(payStr.replace(/\./g, ""), 10) || 0;
+
+const isSameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+// "Şimdi", "5 dk önce", "3 sa önce", "Dün", "2 gün önce", "12 Kasım"
+export function formatRelativeTime(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const diffMin = Math.floor((now.getTime() - date.getTime()) / 60000);
+  if (diffMin < 1) return "Şimdi";
+  if (diffMin < 60) return `${diffMin} dk önce`;
+  if (diffMin < 24 * 60) return `${Math.floor(diffMin / 60)} sa önce`;
+  const diffDay = Math.floor(diffMin / (24 * 60));
+  if (diffDay === 1) return "Dün";
+  if (diffDay < 7) return `${diffDay} gün önce`;
+  return date.toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+}
+
+// "Bugün", "Dün" veya "12 Kasım"
+export function formatDayLabel(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  if (isSameDay(date, now)) return "Bugün";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (isSameDay(date, yesterday)) return "Dün";
+  return date.toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+}
