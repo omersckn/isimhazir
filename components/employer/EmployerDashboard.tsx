@@ -1,14 +1,24 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Briefcase, CheckCircle2, Inbox, LogOut, MessageCircle, RefreshCw, Repeat, Send, Trash2, Users, X } from "lucide-react";
-import type { ApplicationDecision, Conversation, IncomingApplication, Job, NewJob, PublicWorker, ShowToast, UserProfile } from "@/types";
+import { AlertTriangle, Briefcase, CheckCircle2, CreditCard, Inbox, LogOut, MessageCircle, RefreshCw, Repeat, Send, Trash2, Users, X } from "lucide-react";
+import type { ApplicationDecision, Conversation, IncomingApplication, Job, JobAssignment, NewJob, PublicWorker, ShowToast, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { createJob, deleteJob, listMyPostedJobs, removeJobImages, setJobActive } from "@/lib/services/jobs";
 import { listIncomingApplications, updateApplicationStatus } from "@/lib/services/applications";
 import { AlreadyInvitedError, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
+import {
+  assignmentErrorMessage,
+  employerApproveWork,
+  employerConfirmCheckIn,
+  employerReportIssue,
+  employerSendPayout,
+  formatAmount,
+  listMyAssignments,
+} from "@/lib/services/assignments";
 import { ChatDetailScreen } from "@/components/chat/ChatDetailScreen";
+import { PayoutSheet } from "@/components/employer/PayoutSheet";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { ApplicationsTab } from "@/components/employer/ApplicationsTab";
 import { JobFormSheet } from "@/components/employer/JobFormSheet";
@@ -120,6 +130,11 @@ export function EmployerDashboard({
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
   const [activeChat, setActiveChat] = useState<Conversation | null>(null);
+  // Onaylanan başvuruların iş takibi (0011); anahtar: başvuru id'si.
+  const [assignments, setAssignments] = useState<JobAssignment[]>([]);
+  const [assignmentBusyIds, setAssignmentBusyIds] = useState<Set<number>>(new Set());
+  const [payoutTarget, setPayoutTarget] = useState<JobAssignment | null>(null);
+  const assignmentsVersion = useRef(0);
   const conversationsVersion = useRef(0);
   const openingChat = useRef(false);
   const workersRequested = useRef(false);
@@ -230,17 +245,69 @@ export function EmployerDashboard({
       .finally(() => setWorkersLoading(false));
   };
 
+  // İş kayıtları ayrı yüklenir: 0011 çalıştırılmamışsa yalnızca iş takibi paneli görünmez.
+  const refreshAssignments = () => {
+    const version = ++assignmentsVersion.current;
+    listMyAssignments()
+      .then((next) => {
+        if (assignmentsVersion.current === version) setAssignments(next.filter((a) => a.viewerRole === "employer"));
+      })
+      .catch(() => {
+        // Eldeki veriyle devam edilir.
+      });
+  };
+
+  useEffect(() => {
+    refreshAssignments();
+    return () => {
+      assignmentsVersion.current += 1;
+    };
+  }, [user.id]);
+
+  // Ortak akış: sunucu fonksiyonunu çağır, başarılıysa listeyi yenile. Doğrulama hataları olduğu gibi gösterilir.
+  const runAssignmentAction = async (a: JobAssignment, action: () => Promise<unknown>, success: string, icon: React.ReactNode = okIcon) => {
+    if (assignmentBusyIds.has(a.id)) return false;
+    setAssignmentBusyIds((prev) => new Set(prev).add(a.id));
+    try {
+      await action();
+      showToast(success, icon);
+      return true;
+    } catch (err) {
+      showToast(assignmentErrorMessage(err, "İşlem tamamlanamadı, tekrar deneyin"), errorIcon);
+      return false;
+    } finally {
+      setAssignmentBusyIds((prev) => {
+        const next = new Set(prev);
+        next.delete(a.id);
+        return next;
+      });
+      refreshAssignments();
+    }
+  };
+
+  const assignmentActions = {
+    confirmCheckIn: (a: JobAssignment) => runAssignmentAction(a, () => employerConfirmCheckIn(a.id), `${a.workerName} için işe geliş onaylandı`),
+    approve: (a: JobAssignment) => runAssignmentAction(a, () => employerApproveWork(a.id), "İş onaylandı, transfer kilidi açıldı"),
+    reportIssue: (a: JobAssignment, note: string) =>
+      runAssignmentAction(a, () => employerReportIssue(a.id, note), "Sorun bildirildi, transfer kilitlendi", <AlertTriangle size={14} color="#FFFFFF" />),
+    openPayout: (a: JobAssignment) => setPayoutTarget(a),
+  };
+
+  const sendPayout = (a: JobAssignment, cardId: number) =>
+    runAssignmentAction(a, () => employerSendPayout(a.id, cardId), `${formatAmount(a.amount)} ${a.workerName} adlı işçiye gönderildi`, <CreditCard size={14} color="#FFFFFF" />);
+
   const changeTab = (next: Tab) => {
     setTab(next);
     if (next === "workers") loadWorkers();
     if (next === "messages") refreshConversations();
-    // Yeni başvurular için sessiz yenileme.
+    // Yeni başvurular ve iş durumları için sessiz yenileme.
     if (next === "applications") {
       listIncomingApplications()
         .then(setApplications)
         .catch(() => {
           // Eldeki veriyle devam edilir.
         });
+      refreshAssignments();
     }
   };
 
@@ -299,6 +366,8 @@ export function EmployerDashboard({
     try {
       await updateApplicationStatus(app.id, decision);
       setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, status: decision } : a)));
+      // Onayda iş kaydı veritabanı tetikleyicisiyle açılır (0011).
+      if (decision === "approved") refreshAssignments();
       showToast(decision === "approved" ? `${app.worker.name} onaylandı` : "Başvuru reddedildi", decision === "approved" ? okIcon : errorIcon);
       return true;
     } catch {
@@ -409,6 +478,9 @@ export function EmployerDashboard({
             busyIds={busyIds}
             onDecide={handleDecide}
             onMessage={(app) => startChat(app.worker, app.jobId)}
+            assignments={assignments}
+            assignmentBusyIds={assignmentBusyIds}
+            assignmentActions={assignmentActions}
           />
         )}
         {tab === "workers" && (
@@ -427,6 +499,17 @@ export function EmployerDashboard({
       </div>
 
       <EmployerBottomNav active={tab} onChange={changeTab} pendingCount={pendingCount} messageCount={unreadMessageCount} />
+
+      {payoutTarget && (
+        <PayoutSheet
+          key={payoutTarget.id}
+          assignment={payoutTarget}
+          userId={user.id}
+          onClose={() => setPayoutTarget(null)}
+          onSend={(cardId) => sendPayout(payoutTarget, cardId)}
+          onError={(msg) => showToast(msg, errorIcon)}
+        />
+      )}
 
       {activeChat && (
         <div className="absolute inset-0" style={{ zIndex: 50 }}>

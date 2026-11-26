@@ -163,6 +163,51 @@ export type ConversationSummaryRow = {
   updated_at: string;
 };
 
+export type PayoutStatus = "locked_until_verified" | "ready_to_pay" | "paid" | "disputed";
+export type CardBrand = "Visa" | "Mastercard" | "Troy" | "Amex" | "Kart";
+
+export type PaymentCardRow = {
+  id: number;
+  user_id: string;
+  brand: CardBrand;
+  last4: string;
+  holder_name: string;
+  exp_month: number;
+  exp_year: number;
+  created_at: string;
+};
+
+export type AssignmentSummaryRow = {
+  id: number;
+  application_id: number;
+  job_id: number;
+  job_title: string;
+  job_company: string;
+  job_location: string;
+  job_hours: string;
+  job_date_label: string;
+  worker_id: string;
+  worker_name: string;
+  worker_avatar: string | null;
+  employer_id: string;
+  viewer_role: "worker" | "employer";
+  // Yalnızca işverene döner.
+  check_in_code: string | null;
+  checked_in_at: string | null;
+  check_in_verified_at: string | null;
+  work_completed_at: string | null;
+  work_approved_at: string | null;
+  issue_note: string | null;
+  disputed_at: string | null;
+  amount: number;
+  payout_status: PayoutStatus;
+  card_brand: string | null;
+  card_last4: string | null;
+  paid_at: string | null;
+  payout_ref: string | null;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -229,6 +274,13 @@ export type Database = {
           },
         ];
       };
+      payment_cards: {
+        Row: PaymentCardRow;
+        // Kart numarasının tamamı ve CVV hiçbir zaman gönderilmez.
+        Insert: Pick<PaymentCardRow, "brand" | "last4" | "holder_name" | "exp_month" | "exp_year">;
+        Update: never;
+        Relationships: [];
+      };
       conversations: {
         Row: ConversationRow;
         Insert: { job_id: number | null; worker_id: string; employer_id: string };
@@ -251,6 +303,13 @@ export type Database = {
       list_incoming_applications: { Args: Record<string, never>; Returns: IncomingApplicationRow[] };
       is_employer_account: { Args: Record<string, never>; Returns: boolean };
       accept_job_invitation: { Args: { p_invitation_id: number }; Returns: number };
+      list_my_assignments: { Args: Record<string, never>; Returns: AssignmentSummaryRow[] };
+      worker_check_in: { Args: { p_assignment_id: number; p_code?: string | null }; Returns: undefined };
+      employer_confirm_check_in: { Args: { p_assignment_id: number }; Returns: undefined };
+      worker_complete_work: { Args: { p_assignment_id: number }; Returns: undefined };
+      employer_approve_work: { Args: { p_assignment_id: number }; Returns: undefined };
+      employer_report_issue: { Args: { p_assignment_id: number; p_note: string }; Returns: undefined };
+      employer_send_payout: { Args: { p_assignment_id: number; p_card_id: number }; Returns: string };
       list_my_conversations: { Args: { p_conversation_id?: number }; Returns: ConversationSummaryRow[] };
     };
   };

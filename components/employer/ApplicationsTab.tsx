@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { BadgeCheck, Check, ChevronRight, Inbox, MessageCircle, X } from "lucide-react";
-import type { ApplicationDecision, IncomingApplication } from "@/types";
+import type { ApplicationDecision, IncomingApplication, JobAssignment } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { Avatar } from "@/components/ui/Avatar";
+import { AssignmentPanel } from "@/components/employer/AssignmentPanel";
 import { WorkerProfileModal } from "@/components/employer/WorkerProfileModal";
 import { Chip, EmptyState, OutlineButton, cardStyle, font } from "@/components/employer/ui";
 
@@ -66,6 +67,9 @@ export function ApplicationsTab({
   busyIds,
   onDecide,
   onMessage,
+  assignments = [],
+  assignmentBusyIds,
+  assignmentActions,
 }: {
   applications: IncomingApplication[];
   loading: boolean;
@@ -73,7 +77,17 @@ export function ApplicationsTab({
   onDecide: (app: IncomingApplication, decision: ApplicationDecision) => Promise<boolean>;
   // Başvurulan ilan için işçiyle sohbet açar.
   onMessage: (app: IncomingApplication) => void;
+  // Onaylanan başvuruların iş takibi (0011).
+  assignments?: JobAssignment[];
+  assignmentBusyIds?: Set<number>;
+  assignmentActions?: {
+    confirmCheckIn: (a: JobAssignment) => void;
+    approve: (a: JobAssignment) => void;
+    reportIssue: (a: JobAssignment, note: string) => Promise<boolean>;
+    openPayout: (a: JobAssignment) => void;
+  };
 }) {
+  const assignmentByApp = new Map(assignments.map((a) => [a.applicationId, a]));
   const [filter, setFilter] = useState<Filter>("pending");
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
@@ -159,6 +173,22 @@ export function ApplicationsTab({
                 )}
 
                 {isPending(app) && <DecisionButtons busy={busyIds.has(app.id)} onDecide={(d) => onDecide(app, d)} />}
+                {app.status === "approved" &&
+                  assignmentActions &&
+                  (() => {
+                    const assignment = assignmentByApp.get(app.id);
+                    if (!assignment) return null;
+                    return (
+                      <AssignmentPanel
+                        assignment={assignment}
+                        busy={!!assignmentBusyIds?.has(assignment.id)}
+                        onConfirmCheckIn={() => assignmentActions.confirmCheckIn(assignment)}
+                        onApprove={() => assignmentActions.approve(assignment)}
+                        onReportIssue={(note) => assignmentActions.reportIssue(assignment, note)}
+                        onOpenPayout={() => assignmentActions.openPayout(assignment)}
+                      />
+                    );
+                  })()}
                 <OutlineButton onClick={() => onMessage(app)}>
                   <MessageCircle size={14} /> Mesaj Gönder
                 </OutlineButton>

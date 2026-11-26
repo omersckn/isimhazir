@@ -50,12 +50,15 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [x] İşveren modu: ilan açma (kapak + galeri, `job-images` bucket), yayından kaldırma, başvuru onay/ret, işçi daveti (`0005`)
 - [x] İşçi / işveren hesap tipi ve tipe özel giriş-kayıt ekranları (`0006`)
 - [x] İşçinin gelen davetleri görüp yanıtlayacağı "Gelen Teklifler" sekmesi; kabul edince otomatik başvuru (`0009`)
+- [x] Anlaşma sonrası süreç: giriş koduyla işe geliş doğrulaması, teslim/onay/sorun bildirimi, kayıtlı kartla transfer (`0011`, simülasyon)
+- [ ] Gerçek ödeme sağlayıcısı entegrasyonu (iyzico/Stripe tokenizasyonu ve tahsilat; şu an transfer uygulama içi bakiyeye yazılır)
 - [ ] İlan düzenleme formu (RLS hazır)
 - [ ] Bildirim ve başvurular için Realtime (şu an ekran değişiminde yenilenir)
 - [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
 - [ ] Puanlar ve arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)
 - [x] İşçi–işveren mesajlaşması, okundu bilgisi ve Realtime (`0007`, `conversations` / `messages`)
 - [x] İşçi havuzu: unvan/konum alanları, tek görünürlük kuralı, yöneticinin isteğe bağlı havuzda görünmesi (`0008`)
-- [ ] Liderlik tablosu, kazanç geçmişi ve tamamlanan işler (şu an `data/` altında sabit)
+- [x] Cüzdan işlem geçmişi: ödenmiş gerçek iş kayıtları (`0011`, `job_assignments`)
+- [ ] Liderlik tablosu ve tamamlanan işler (şu an `data/` altında sabit)
 - [ ] Profil fotoğraflarının Supabase Storage'a taşınması
 - [ ] Şifre sıfırlama akışı

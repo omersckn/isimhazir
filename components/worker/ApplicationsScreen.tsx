@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Briefcase, Star, Heart, CalendarPlus, Mail } from "lucide-react";
-import type { Application, JobOffer } from "@/types";
+import type { Application, JobAssignment, JobOffer } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { PAST_JOBS } from "@/data/jobs";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { JobCard } from "@/components/worker/JobCard";
 import { JobOfferCard } from "@/components/worker/JobOfferCard";
+import { WorkerAssignmentCard } from "@/components/worker/WorkerAssignmentCard";
 import { RatingModal } from "@/components/worker/RatingModal";
 import { StatusBadge } from "@/components/worker/StatusBadge";
 
@@ -34,7 +35,13 @@ export function ApplicationsScreen({
   onOpenOfferJob,
   onAcceptOffer,
   onDeclineOffer,
+  // Onaylanan işlerin anlaşma sonrası takibi (0011).
+  assignments = [],
+  busyAssignmentIds,
+  onCheckIn,
+  onCompleteWork,
 }: any) {
+  const assignmentByApp = new Map<number, JobAssignment>((assignments as JobAssignment[]).map((a) => [a.applicationId, a]));
   const pendingOfferCount = (offers as JobOffer[]).filter((o) => o.status === "pending" && o.job?.isActive).length;
   const appliedJobIds = new Set<number>((applications as Application[]).map((a) => a.jobId));
   const [ratingTarget, setRatingTarget] = useState<any>(null);
@@ -145,7 +152,16 @@ export function ApplicationsScreen({
             </div>
           </div>
         ) : (
-          list.map((item: any) => (
+          list.map((item: any) =>
+            tab === "pending" && assignmentByApp.has(item.id) ? (
+              <WorkerAssignmentCard
+                key={item.id}
+                assignment={assignmentByApp.get(item.id)!}
+                busy={!!busyAssignmentIds?.has(assignmentByApp.get(item.id)!.id)}
+                onCheckIn={(code: string) => onCheckIn(assignmentByApp.get(item.id)!, code)}
+                onComplete={() => onCompleteWork(assignmentByApp.get(item.id)!)}
+              />
+            ) : (
             <div key={item.id} className="w-full rounded-2xl p-4 flex flex-col gap-1.5 mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -185,7 +201,8 @@ export function ApplicationsScreen({
                   </button>
                 ))}
             </div>
-          ))
+            ),
+          )
         )}
       </div>
 

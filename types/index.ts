@@ -1,8 +1,8 @@
 import type React from "react";
 import { ALL_BADGES } from "@/data/badges";
-import type { AccountType, InvitationStatus } from "@/types/database";
+import type { AccountType, CardBrand, InvitationStatus, PayoutStatus } from "@/types/database";
 
-export type { AccountType, InvitationStatus };
+export type { AccountType, CardBrand, InvitationStatus, PayoutStatus };
 
 export type ToastState = { message: string; icon: React.ReactNode } | null;
 
@@ -154,6 +154,47 @@ export interface JobOffer {
   date: string;
   // İlan yayından kaldırıldıysa işçi göremez (RLS): null.
   job: Job | null;
+}
+
+// Onaylanmış başvurunun anlaşma sonrası takibi: geliş, teslim, onay ve ödeme.
+export interface JobAssignment {
+  id: number;
+  applicationId: number;
+  jobId: number;
+  jobTitle: string;
+  jobCompany: string;
+  jobLocation: string;
+  jobHours: string;
+  jobDate: string;
+  workerId: string;
+  workerName: string;
+  workerAvatar: string | null;
+  employerId: string;
+  viewerRole: "worker" | "employer";
+  // Yalnızca işveren görür; sahada işçiye verilir.
+  checkInCode: string | null;
+  checkedInAt: string | null;
+  checkInVerifiedAt: string | null;
+  workCompletedAt: string | null;
+  workApprovedAt: string | null;
+  issueNote: string | null;
+  disputedAt: string | null;
+  amount: number;
+  payoutStatus: PayoutStatus;
+  cardBrand: string | null;
+  cardLast4: string | null;
+  paidAt: string | null;
+  payoutRef: string | null;
+}
+
+// İşverenin kayıtlı kartı: yalnızca marka, son 4 hane ve son kullanma tarihi.
+export interface PaymentCard {
+  id: number;
+  brand: CardBrand;
+  last4: string;
+  holderName: string;
+  expMonth: number;
+  expYear: number;
 }
 
 export type BadgeView = (typeof ALL_BADGES)[number] & { unlocked: boolean };

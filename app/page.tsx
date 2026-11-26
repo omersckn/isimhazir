@@ -3,7 +3,7 @@
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
-import type { AccountType, AppNotification, Application, Conversation, Job, JobOffer, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
+import type { AccountType, AppNotification, Application, Conversation, Job, JobAssignment, JobOffer, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
 import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
@@ -13,6 +13,7 @@ import { AlreadyAppliedError, applyToJob, listMyApplications } from "@/lib/servi
 import { listMyNotifications, markNotificationsRead, sendSystemNotification } from "@/lib/services/notifications";
 import { listSavedJobIds, saveJob, unsaveJob } from "@/lib/services/savedJobs";
 import { acceptInvitation, declineInvitation, listMyInvitations } from "@/lib/services/invitations";
+import { assignmentErrorMessage, listMyAssignments, paidPayouts, workerCheckIn, workerCompleteWork } from "@/lib/services/assignments";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
 import { resizeImage } from "@/lib/utils";
@@ -93,6 +94,11 @@ export default function App() {
   const [offersError, setOffersError] = useState<string | null>(null);
   const [busyOfferIds, setBusyOfferIds] = useState<Set<number>>(new Set());
   const offersVersion = useRef(0);
+  // Onaylanan işlerin takibi (0011): işe geliş, teslim, ödeme durumu.
+  const [assignments, setAssignments] = useState<JobAssignment[]>([]);
+  const [busyAssignmentIds, setBusyAssignmentIds] = useState<Set<number>>(new Set());
+  const [assignmentsLoading, setAssignmentsLoading] = useState(true);
+  const assignmentsVersion = useRef(0);
   const [jobRatings, setJobRatings] = useState<Record<number, JobRating>>({});
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   // Oturum açıldıktan sonraki ilk yükleme bitene kadar true.
@@ -212,6 +218,21 @@ export default function App() {
       });
   };
 
+  // Ayrı yüklenir; 0011 çalıştırılmamışsa onaylanan başvurular eski kart görünümüyle kalır.
+  const refreshAssignments = () => {
+    const version = ++assignmentsVersion.current;
+    listMyAssignments()
+      .then((next) => {
+        if (assignmentsVersion.current === version) setAssignments(next.filter((a) => a.viewerRole === "worker"));
+      })
+      .catch(() => {
+        // Eldeki veriyle devam edilir.
+      })
+      .finally(() => {
+        if (assignmentsVersion.current === version) setAssignmentsLoading(false);
+      });
+  };
+
   useEffect(() => {
     purgeLegacyData();
     if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
@@ -223,6 +244,7 @@ export default function App() {
       loadUserData(user.id);
       refreshConversations(user.id);
       refreshOffers(user.id);
+      refreshAssignments();
     }
     // loadUserData / refreshConversations yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -282,6 +304,10 @@ export default function App() {
   const resetSessionState = () => {
     setActiveJob(null);
     setActiveChat(null);
+    assignmentsVersion.current += 1;
+    setAssignments([]);
+    setBusyAssignmentIds(new Set());
+    setAssignmentsLoading(true);
     offersVersion.current += 1;
     setOffers([]);
     setOffersError(null);
@@ -378,6 +404,38 @@ export default function App() {
       setOfferBusy(offer.id, false);
     }
   };
+
+  const runWorkerAssignment = async (a: JobAssignment, action: () => Promise<void>, success: string) => {
+    if (busyAssignmentIds.has(a.id)) return;
+    const epoch = sessionEpoch.current;
+    setBusyAssignmentIds((prev) => new Set(prev).add(a.id));
+    try {
+      await action();
+      if (sessionEpoch.current !== epoch) return;
+      showToast(success, okIcon);
+    } catch (err) {
+      if (sessionEpoch.current !== epoch) return;
+      showToast(assignmentErrorMessage(err, "İşlem tamamlanamadı, tekrar deneyin"), errorIcon);
+    } finally {
+      setBusyAssignmentIds((prev) => {
+        const next = new Set(prev);
+        next.delete(a.id);
+        return next;
+      });
+      if (sessionEpoch.current === epoch) refreshAssignments();
+    }
+  };
+
+  // "İşe Geldim": kod girildiyse anında doğrulanır, girilmediyse işveren onayına düşer.
+  const checkInToWork = (a: JobAssignment, code: string) =>
+    runWorkerAssignment(
+      a,
+      () => workerCheckIn(a.id, code),
+      code ? "Gelişin doğrulandı, kolay gelsin!" : "İşe geldiğin bildirildi; işveren onayı bekleniyor",
+    );
+
+  const completeWork = (a: JobAssignment) =>
+    runWorkerAssignment(a, () => workerCompleteWork(a.id), "İş teslim edildi; işveren onayı bekleniyor");
 
   const declineOffer = async (offer: JobOffer) => {
     if (!user.id || busyOfferIds.has(offer.id)) return;
@@ -689,6 +747,7 @@ export default function App() {
       loadUserData(user.id, true);
       refreshConversations(user.id);
       refreshOffers(user.id);
+      refreshAssignments();
     }
     if (key === "home") setScreen("workerHome");
     if (key === "jobs") setScreen("applications");
@@ -723,7 +782,8 @@ export default function App() {
       setScreen("applications");
       return;
     }
-    if (n.type === "applications") {
+    if (n.type === "applications" || n.type === "work") {
+      refreshAssignments();
       setApplicationsTab("pending");
       setScreen("applications");
     }
@@ -852,6 +912,10 @@ export default function App() {
             onOpenOfferJob={(job: Job) => openJob(job, "applications")}
             onAcceptOffer={acceptOffer}
             onDeclineOffer={declineOffer}
+            assignments={assignments}
+            busyAssignmentIds={busyAssignmentIds}
+            onCheckIn={checkInToWork}
+            onCompleteWork={completeWork}
           />
         )}
         {screen === "profile" && (
@@ -864,7 +928,12 @@ export default function App() {
             onPickAvatar={handleAvatarFile}
             onNavigate={navigate}
             onOpenSettings={() => setScreen("settings")}
-            onOpenWallet={() => setShowWallet(true)}
+            onOpenWallet={() => {
+              // Bakiye ve işlem geçmişi pencere açılırken güncellenir.
+              refreshUser(user.id);
+              refreshAssignments();
+              setShowWallet(true);
+            }}
             completedJobsCount={isNewUser ? 0 : PAST_JOBS.length}
             showcasedBadgeIds={showcasedBadgeIds}
             onUpdateShowcase={updateShowcaseIds}
@@ -913,6 +982,8 @@ export default function App() {
             onClose={() => setShowWallet(false)}
             onWithdrawBalance={withdrawUserBalance}
             showToast={showToast}
+            payouts={paidPayouts(assignments)}
+            payoutsLoading={assignmentsLoading}
           />
         )}
 

@@ -1,4 +1,4 @@
-import { Bell, MessageCircle, CheckCircle2, FileText, Mail, ShieldAlert } from "lucide-react";
+import { Bell, MessageCircle, CheckCircle2, FileText, Mail, ShieldAlert, Wallet } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
@@ -31,9 +31,10 @@ export function NotificationsScreen({ notifications, unreadCount, messageCount =
         ) : (
           notifications.map((n: any) => {
             const isInvite = n.type === "invitation";
-            const Icon = n.isSystem ? ShieldAlert : isInvite ? Mail : n.type === "chat" ? MessageCircle : n.title?.includes("İşe") ? CheckCircle2 : FileText;
-            const iconColor = n.isSystem ? "#EF4444" : isInvite || n.type === "chat" ? COLORS.accent : n.title?.includes("İşe") ? COLORS.success : COLORS.primary;
-            const iconBg = n.isSystem ? "rgba(239,68,68,0.12)" : isInvite || n.type === "chat" ? "rgba(249,115,22,0.12)" : n.title?.includes("İşe") ? "rgba(16,185,129,0.12)" : "rgba(37,99,235,0.12)";
+            const isWork = n.type === "work";
+            const Icon = n.isSystem ? ShieldAlert : isWork ? Wallet : isInvite ? Mail : n.type === "chat" ? MessageCircle : n.title?.includes("İşe") ? CheckCircle2 : FileText;
+            const iconColor = n.isSystem ? "#EF4444" : isWork ? COLORS.success : isInvite || n.type === "chat" ? COLORS.accent : n.title?.includes("İşe") ? COLORS.success : COLORS.primary;
+            const iconBg = n.isSystem ? "rgba(239,68,68,0.12)" : isWork ? "rgba(16,185,129,0.12)" : isInvite || n.type === "chat" ? "rgba(249,115,22,0.12)" : n.title?.includes("İşe") ? "rgba(16,185,129,0.12)" : "rgba(37,99,235,0.12)";
 
             return (
               <button

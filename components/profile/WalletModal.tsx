@@ -1,22 +1,27 @@
 import { useState } from "react";
-import { CheckCircle2, X, Wallet, Loader2, Landmark } from "lucide-react";
-import type { ShowToast } from "@/types";
+import { ArrowDownLeft, CheckCircle2, X, Wallet, Loader2, Landmark } from "lucide-react";
+import type { JobAssignment, ShowToast } from "@/types";
 import { COLORS } from "@/lib/theme";
-import { WALLET_EARNINGS } from "@/data/wallet";
+import { formatAmount, formatPaidAt } from "@/lib/services/assignments";
 
 export function WalletModal({
   user,
   onClose,
   onWithdrawBalance,
   showToast,
+  payouts,
+  payoutsLoading = false,
 }: {
   user: any;
   onClose: () => void;
   onWithdrawBalance: () => Promise<boolean>;
   showToast: ShowToast;
+  // İşçiye ödenmiş gerçek iş kayıtları (0011), en yeni önce.
+  payouts: JobAssignment[];
+  payoutsLoading?: boolean;
 }) {
   const balance = typeof user.balance === "number" ? user.balance : 0;
-  const earnings = balance > 0 ? WALLET_EARNINGS : [];
+  const totalEarned = payouts.reduce((sum, p) => sum + p.amount, 0);
 
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -97,28 +102,62 @@ export function WalletModal({
           </button>
         </div>
 
-        <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary, marginBottom: 8 }}>Son İşlem Geçmişi</div>
-        {earnings.length === 0 ? (
+        <div className="flex items-center justify-between mb-2 gap-2">
+          <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Son İşlem Geçmişi</span>
+          {payouts.length > 0 && (
+            <span style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 10, color: COLORS.textLight }}>
+              {payouts.length} ödeme · toplam {formatAmount(totalEarned)}
+            </span>
+          )}
+        </div>
+        {payoutsLoading && payouts.length === 0 ? (
+          <div className="flex flex-col gap-2" role="status" aria-busy="true">
+            <span className="sr-only">İşlem geçmişi yükleniyor…</span>
+            {[0, 1].map((i) => (
+              <div key={i} className="h-[74px] rounded-2xl border motion-safe:animate-pulse" style={{ background: COLORS.bg, borderColor: COLORS.border }} />
+            ))}
+          </div>
+        ) : payouts.length === 0 ? (
           <div className="flex flex-col items-center text-center py-6 px-4 rounded-xl border" style={{ background: COLORS.bg, borderColor: COLORS.border, borderStyle: "dashed" }}>
             <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3" style={{ background: "rgba(16,185,129,0.12)" }}>
               <Wallet size={20} color={COLORS.success} />
             </div>
-            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Aktif bakiye hareketi yok</div>
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Henüz tamamlanmış ödeme işlemi yok</div>
             <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.textLight, marginTop: 4, lineHeight: 1.5 }}>
-              Görev tamamladığında veya yönetici bakiye tanımladığında burada listelenir.
+              İşe gelişin doğrulanıp işin onaylandıktan sonra işveren transferi gönderdiğinde ödemeler burada listelenir.
             </div>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {earnings.map((e) => (
-              <div key={e.id} className="flex items-center justify-between p-3 rounded-xl border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
-                <div>
-                  <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>{e.title}</div>
-                  <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.muted }}>
-                    {e.company} • {e.date}
+            {payouts.map((p) => (
+              <div key={p.id} className="flex items-start gap-3 p-3 rounded-2xl border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+                <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "rgba(16,185,129,0.15)" }}>
+                  <ArrowDownLeft size={16} color={COLORS.success} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>
+                      {p.jobTitle}
+                    </span>
+                    <span className="flex-shrink-0" style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.success }}>
+                      +{formatAmount(p.amount)}
+                    </span>
+                  </div>
+                  <div className="truncate" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>
+                    {p.jobCompany}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                    <span style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.textLight }}>{formatPaidAt(p.paidAt!)}</span>
+                    {p.payoutRef && (
+                      <span
+                        className="px-2 py-0.5 rounded-full"
+                        style={{ background: COLORS.white, border: `1px solid ${COLORS.border}`, fontFamily: "Poppins", fontWeight: 600, fontSize: 9, color: COLORS.muted, letterSpacing: 0.3 }}
+                      >
+                        {p.payoutRef}
+                      </span>
+                    )}
                   </div>
                 </div>
-                <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.success }}>{e.amount}</span>
               </div>
             ))}
           </div>
