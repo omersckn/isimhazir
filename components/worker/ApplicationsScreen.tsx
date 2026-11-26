@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Briefcase, Star, Heart, CalendarPlus } from "lucide-react";
+import { Briefcase, Star, Heart, CalendarPlus, Mail } from "lucide-react";
+import type { Application, JobOffer } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { PAST_JOBS } from "@/data/jobs";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { JobCard } from "@/components/worker/JobCard";
+import { JobOfferCard } from "@/components/worker/JobOfferCard";
 import { RatingModal } from "@/components/worker/RatingModal";
 import { StatusBadge } from "@/components/worker/StatusBadge";
 
@@ -22,8 +24,19 @@ export function ApplicationsScreen({
   onQuickApply,
   onAddToCalendar,
   isNewUser,
+  // Sekme üst bileşende tutulur: bildirimden "Gelen Teklifler"e gelinebilsin, ilan detayından dönünce korunsun.
+  tab,
+  onTabChange: setTab,
+  offers = [],
+  offersLoading = false,
+  offersError = null,
+  busyOfferIds,
+  onOpenOfferJob,
+  onAcceptOffer,
+  onDeclineOffer,
 }: any) {
-  const [tab, setTab] = useState("pending");
+  const pendingOfferCount = (offers as JobOffer[]).filter((o) => o.status === "pending" && o.job?.isActive).length;
+  const appliedJobIds = new Set<number>((applications as Application[]).map((a) => a.jobId));
   const [ratingTarget, setRatingTarget] = useState<any>(null);
   const list: any[] = tab === "pending" ? applications : isNewUser ? [] : PAST_JOBS;
   const savedJobs = jobs.filter((j: any) => favorites[j.id]);
@@ -35,32 +48,73 @@ export function ApplicationsScreen({
         <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 20, color: COLORS.secondary }}>Başvurularım</div>
       </div>
 
-      <div className="px-6 mt-4 flex gap-1.5">
-        <button
-          onClick={() => setTab("pending")}
-          className="flex-1 py-2.5 rounded-xl cursor-pointer"
-          style={{ background: tab === "pending" ? COLORS.primary : COLORS.white, color: tab === "pending" ? "#FFFFFF" : COLORS.muted, fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
-        >
-          Bekleyen ({applications.length})
-        </button>
-        <button
-          onClick={() => setTab("history")}
-          className="flex-1 py-2.5 rounded-xl cursor-pointer"
-          style={{ background: tab === "history" ? COLORS.primary : COLORS.white, color: tab === "history" ? "#FFFFFF" : COLORS.muted, fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
-        >
-          Geçmiş İşlerim
-        </button>
-        <button
-          onClick={() => setTab("saved")}
-          className="flex-1 py-2.5 rounded-xl cursor-pointer"
-          style={{ background: tab === "saved" ? COLORS.primary : COLORS.white, color: tab === "saved" ? "#FFFFFF" : COLORS.muted, fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
-        >
-          Kaydedilenler
-        </button>
+      <div className="px-6 mt-4 flex gap-1.5 overflow-x-auto no-scrollbar">
+        {[
+          { key: "pending", label: `Bekleyen (${applications.length})` },
+          { key: "history", label: "Geçmiş İşlerim" },
+          { key: "saved", label: "Kaydedilenler" },
+          { key: "offers", label: "Gelen Teklifler", badge: pendingOfferCount },
+        ].map((t) => {
+          const active = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              aria-current={active ? "page" : undefined}
+              className="flex-1 min-w-fit px-3 py-2.5 rounded-xl cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5"
+              style={{ background: active ? COLORS.primary : COLORS.white, color: active ? "#FFFFFF" : COLORS.muted, fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
+            >
+              {t.label}
+              {t.badge ? (
+                <span
+                  className="min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center"
+                  style={{ background: active ? "#FFFFFF" : "#EF4444", color: active ? COLORS.primary : "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}
+                >
+                  {t.badge > 9 ? "9+" : t.badge}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 mt-4 pb-24">
-        {tab === "saved" ? (
+        {tab === "offers" ? (
+          offersLoading ? (
+            <div className="flex flex-col gap-3" role="status" aria-busy="true">
+              <span className="sr-only">Teklifler yükleniyor…</span>
+              {[0, 1].map((i) => (
+                <div key={i} className="h-48 rounded-2xl border motion-safe:animate-pulse" style={{ background: COLORS.white, borderColor: COLORS.border }} />
+              ))}
+            </div>
+          ) : offers.length === 0 ? (
+            <div className="flex flex-col items-center text-center mt-8 px-4">
+              <div className="w-14 h-14 rounded-full flex items-center justify-center mb-3" style={{ background: "rgba(249,115,22,0.12)" }}>
+                <Mail size={22} color={COLORS.accent} />
+              </div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>
+                {offersError ? "Teklifler yüklenemedi" : "Henüz gelen teklif yok"}
+              </div>
+              <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: offersError ? "#EF4444" : COLORS.textLight, marginTop: 4, lineHeight: 1.5 }}>
+                {offersError || "İşverenler profilini beğenip seni bir ilana davet ettiğinde teklifler burada listelenir."}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
+              {(offers as JobOffer[]).map((offer) => (
+                <JobOfferCard
+                  key={offer.id}
+                  offer={offer}
+                  applied={appliedJobIds.has(offer.jobId)}
+                  busy={!!busyOfferIds?.has(offer.id)}
+                  onOpenJob={() => offer.job && onOpenOfferJob(offer.job)}
+                  onAccept={() => onAcceptOffer(offer)}
+                  onDecline={() => onDeclineOffer(offer)}
+                />
+              ))}
+            </div>
+          )
+        ) : tab === "saved" ? (
           savedJobs.length === 0 ? (
             <div className="flex flex-col items-center text-center mt-8 px-4">
               <div className="w-14 h-14 rounded-full flex items-center justify-center mb-3" style={{ background: "rgba(239,68,68,0.12)" }}>

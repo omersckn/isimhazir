@@ -1,7 +1,9 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { CATEGORY_SKILLS } from "@/data/categories";
-import type { JobInvitationRow, PublicWorkerRow } from "@/types/database";
-import type { PublicWorker } from "@/types";
+import { formatDayLabel } from "@/lib/utils";
+import { toJob } from "@/lib/services/jobs";
+import type { InvitationStatus, JobInvitationRow, JobRow, PublicWorkerRow } from "@/types/database";
+import type { JobOffer, PublicWorker } from "@/types";
 
 function toPublicWorker(row: PublicWorkerRow): PublicWorker {
   return {
@@ -79,4 +81,55 @@ export async function listSentInvitations(employerId: string): Promise<Pick<JobI
     .eq("employer_id", employerId);
   if (error) throw error;
   return data;
+}
+
+// ---------------------------------------------------------------------------
+// İşçi tarafı: Gelen Teklifler
+// ---------------------------------------------------------------------------
+
+type InvitationWithJob = {
+  id: number;
+  job_id: number;
+  status: InvitationStatus;
+  message: string;
+  created_at: string;
+  jobs: JobRow | null;
+};
+
+// İşçiye gelen davetler, ilan bilgileriyle; bekleyenler önce, sonra en yeni.
+// RLS: yalnızca kendi davetleri; pasif ilanlar (başvurmadıysa) görünmez ve job null döner.
+export async function listMyInvitations(workerId: string): Promise<JobOffer[]> {
+  const { data, error } = await getSupabase()
+    .from("job_invitations")
+    .select("id, job_id, status, message, created_at, jobs(*)")
+    .eq("worker_id", workerId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  const offers = (data as unknown as InvitationWithJob[]).map((row) => ({
+    id: row.id,
+    jobId: row.job_id,
+    status: row.status,
+    message: row.message ?? "",
+    date: formatDayLabel(row.created_at),
+    job: row.jobs ? toJob(row.jobs) : null,
+  }));
+  return [...offers.filter((o) => o.status === "pending"), ...offers.filter((o) => o.status !== "pending")];
+}
+
+// Teklifi kabul eder ve aynı işlemde ilana başvurur (0009). Oluşan (veya mevcut) başvurunun id'sini döner.
+export async function acceptInvitation(invitationId: number): Promise<number> {
+  const { data, error } = await getSupabase().rpc("accept_job_invitation", { p_invitation_id: invitationId });
+  if (error) throw error;
+  return data as number;
+}
+
+// RLS ("İşçi daveti yanıtlar", 0005): yalnızca kendi daveti, yalnızca status sütunu.
+export async function declineInvitation(invitationId: number): Promise<void> {
+  const { data, error } = await getSupabase()
+    .from("job_invitations")
+    .update({ status: "declined" })
+    .eq("id", invitationId)
+    .select("id");
+  if (error) throw error;
+  if (data.length === 0) throw new Error("Teklif güncellenemedi (bulunamadı veya yetki yok).");
 }

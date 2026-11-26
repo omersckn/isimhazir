@@ -219,7 +219,15 @@ export type Database = {
         Row: JobInvitationRow;
         Insert: { job_id: number; worker_id: string; message?: string };
         Update: { status?: InvitationStatus };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "job_invitations_job_id_fkey";
+            columns: ["job_id"];
+            isOneToOne: false;
+            referencedRelation: "jobs";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       conversations: {
         Row: ConversationRow;
@@ -242,6 +250,7 @@ export type Database = {
       list_workers: { Args: Record<string, never>; Returns: PublicWorkerRow[] };
       list_incoming_applications: { Args: Record<string, never>; Returns: IncomingApplicationRow[] };
       is_employer_account: { Args: Record<string, never>; Returns: boolean };
+      accept_job_invitation: { Args: { p_invitation_id: number }; Returns: number };
       list_my_conversations: { Args: { p_conversation_id?: number }; Returns: ConversationSummaryRow[] };
     };
   };

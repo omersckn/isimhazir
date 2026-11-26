@@ -6,7 +6,7 @@ import type { Job, NewJob } from "@/types";
 
 const IMAGE_BUCKET = "job-images";
 
-function toJob(row: JobRow): Job {
+export function toJob(row: JobRow): Job {
   return {
     id: row.id,
     title: row.title,

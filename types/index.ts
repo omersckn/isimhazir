@@ -1,8 +1,8 @@
 import type React from "react";
 import { ALL_BADGES } from "@/data/badges";
-import type { AccountType } from "@/types/database";
+import type { AccountType, InvitationStatus } from "@/types/database";
 
-export type { AccountType };
+export type { AccountType, InvitationStatus };
 
 export type ToastState = { message: string; icon: React.ReactNode } | null;
 
@@ -141,6 +141,19 @@ export interface ChatMessage {
   body: string;
   readAt: string | null;
   createdAt: string;
+}
+
+// İşçiye gelen iş daveti ("Gelen Teklifler").
+export interface JobOffer {
+  id: number;
+  jobId: number;
+  // Veritabanı değerleri: pending | accepted | declined
+  status: InvitationStatus;
+  message: string;
+  // "Bugün", "Dün", "12 Kasım"
+  date: string;
+  // İlan yayından kaldırıldıysa işçi göremez (RLS): null.
+  job: Job | null;
 }
 
 export type BadgeView = (typeof ALL_BADGES)[number] & { unlocked: boolean };

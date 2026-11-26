@@ -3,7 +3,7 @@
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
-import type { AccountType, AppNotification, Application, Conversation, Job, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
+import type { AccountType, AppNotification, Application, Conversation, Job, JobOffer, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
 import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
@@ -12,6 +12,7 @@ import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
 import { AlreadyAppliedError, applyToJob, listMyApplications } from "@/lib/services/applications";
 import { listMyNotifications, markNotificationsRead, sendSystemNotification } from "@/lib/services/notifications";
 import { listSavedJobIds, saveJob, unsaveJob } from "@/lib/services/savedJobs";
+import { acceptInvitation, declineInvitation, listMyInvitations } from "@/lib/services/invitations";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
 import { resizeImage } from "@/lib/utils";
@@ -83,6 +84,15 @@ export default function App() {
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState<string | null>(null);
   const openingChat = useRef(false);
+  // Başvurularım ekranının sekmesi: pending | history | saved | offers
+  const [applicationsTab, setApplicationsTab] = useState("pending");
+  // İlan detayından geri dönülecek ekran.
+  const [jobBackScreen, setJobBackScreen] = useState("workerHome");
+  const [offers, setOffers] = useState<JobOffer[]>([]);
+  const [offersLoading, setOffersLoading] = useState(true);
+  const [offersError, setOffersError] = useState<string | null>(null);
+  const [busyOfferIds, setBusyOfferIds] = useState<Set<number>>(new Set());
+  const offersVersion = useRef(0);
   const [jobRatings, setJobRatings] = useState<Record<number, JobRating>>({});
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   // Oturum açıldıktan sonraki ilk yükleme bitene kadar true.
@@ -182,6 +192,26 @@ export default function App() {
       });
   };
 
+  // Gelen Teklifler (iş davetleri) ayrı yüklenir; hata olursa yalnızca bu sekme etkilenir.
+  const refreshOffers = (userId: string) => {
+    const version = ++offersVersion.current;
+    listMyInvitations(userId)
+      .then((next) => {
+        if (offersVersion.current !== version) return;
+        setOffers(next);
+        setOffersError(null);
+      })
+      .catch((err) => {
+        if (offersVersion.current !== version) return;
+        setOffersError(
+          isSchemaOutdatedError(err) ? "Veritabanı güncel değil: SQL Editor'de 0005 migration'ını çalıştırın." : "Bağlantını kontrol edip tekrar dene.",
+        );
+      })
+      .finally(() => {
+        if (offersVersion.current === version) setOffersLoading(false);
+      });
+  };
+
   useEffect(() => {
     purgeLegacyData();
     if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
@@ -192,6 +222,7 @@ export default function App() {
     if (user.id) {
       loadUserData(user.id);
       refreshConversations(user.id);
+      refreshOffers(user.id);
     }
     // loadUserData / refreshConversations yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -251,6 +282,12 @@ export default function App() {
   const resetSessionState = () => {
     setActiveJob(null);
     setActiveChat(null);
+    offersVersion.current += 1;
+    setOffers([]);
+    setOffersError(null);
+    setOffersLoading(true);
+    setBusyOfferIds(new Set());
+    setApplicationsTab("pending");
     conversationsVersion.current += 1;
     setConversations([]);
     setConversationsError(null);
@@ -295,9 +332,71 @@ export default function App() {
     safeSetItem(THEME_STORAGE_KEY, val ? "dark" : "light");
   };
 
-  const openJob = (job: any) => {
+  const openJob = (job: any, backScreen = "workerHome") => {
     setActiveJob(job);
+    setJobBackScreen(backScreen);
     setScreen("jobDetail");
+  };
+
+  const setOfferBusy = (id: number, busy: boolean) =>
+    setBusyOfferIds((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  // Teklifi kabul eder ve tek işlemde ilana başvurur (0009); başvuru Bekleyen sekmesine ve işverenin listesine düşer.
+  const acceptOffer = async (offer: JobOffer) => {
+    if (!user.id || busyOfferIds.has(offer.id)) return;
+    const userId = user.id;
+    const epoch = sessionEpoch.current;
+    setOfferBusy(offer.id, true);
+    try {
+      await acceptInvitation(offer.id);
+      if (sessionEpoch.current !== epoch) return;
+      offersVersion.current += 1;
+      setOffers((prev) => prev.map((o) => (o.id === offer.id ? { ...o, status: "accepted" } : o)));
+      // Yeni başvuru ve "Başvurunuz İletildi" bildirimi.
+      loadUserData(userId, true);
+      showToast("Teklif kabul edildi, başvurun iletildi", okIcon);
+    } catch (err) {
+      if (sessionEpoch.current !== epoch) return;
+      const e = err as { code?: string; message?: string } | null;
+      showToast(
+        isSchemaOutdatedError(err)
+          ? "Bu işlem için 0009 migration'ı gerekli"
+          : e?.code === "22023" && e.message
+            ? e.message
+            : e?.code === "42501"
+              ? "Bu ilana başvuru yapılamıyor"
+              : "Teklif kabul edilemedi, tekrar deneyin",
+        errorIcon,
+      );
+      refreshOffers(userId);
+    } finally {
+      setOfferBusy(offer.id, false);
+    }
+  };
+
+  const declineOffer = async (offer: JobOffer) => {
+    if (!user.id || busyOfferIds.has(offer.id)) return;
+    const userId = user.id;
+    const epoch = sessionEpoch.current;
+    setOfferBusy(offer.id, true);
+    try {
+      await declineInvitation(offer.id);
+      if (sessionEpoch.current !== epoch) return;
+      offersVersion.current += 1;
+      setOffers((prev) => prev.map((o) => (o.id === offer.id ? { ...o, status: "declined" } : o)));
+      showToast("Teklif reddedildi", <X size={14} color="#FFFFFF" />);
+    } catch {
+      if (sessionEpoch.current !== epoch) return;
+      showToast("Teklif güncellenemedi", errorIcon);
+      refreshOffers(userId);
+    } finally {
+      setOfferBusy(offer.id, false);
+    }
   };
 
   const openChat = (chat: Conversation, backScreen = "messages") => {
@@ -589,6 +688,7 @@ export default function App() {
       refreshUser(user.id);
       loadUserData(user.id, true);
       refreshConversations(user.id);
+      refreshOffers(user.id);
     }
     if (key === "home") setScreen("workerHome");
     if (key === "jobs") setScreen("applications");
@@ -616,7 +716,15 @@ export default function App() {
       setScreen("messages");
       return;
     }
+    // "Yeni İş Daveti" → İşler > Gelen Teklifler
+    if (n.type === "invitation") {
+      if (user.id) refreshOffers(user.id);
+      setApplicationsTab("offers");
+      setScreen("applications");
+      return;
+    }
     if (n.type === "applications") {
+      setApplicationsTab("pending");
       setScreen("applications");
     }
   };
@@ -671,7 +779,7 @@ export default function App() {
         {screen === "jobDetail" && activeJob && (
           <JobDetailScreen
             job={activeJob}
-            onBack={() => setScreen("workerHome")}
+            onBack={() => setScreen(jobBackScreen)}
             onApply={() => submitJobApplication(activeJob)}
             onMessage={() => messageEmployer(activeJob)}
           />
@@ -680,7 +788,10 @@ export default function App() {
           <ApplicationSuccessScreen
             job={activeJob}
             onDone={() => setScreen("workerHome")}
-            onGoApplications={() => setScreen("applications")}
+            onGoApplications={() => {
+              setApplicationsTab("pending");
+              setScreen("applications");
+            }}
           />
         )}
         {screen === "messages" && (
@@ -728,10 +839,19 @@ export default function App() {
             onRateJob={rateJob}
             favorites={favorites}
             onToggleFavorite={toggleFavorite}
-            onOpenJob={openJob}
+            onOpenJob={(job: Job) => openJob(job, "applications")}
             onQuickApply={submitJobApplication}
             onAddToCalendar={addToCalendar}
             isNewUser={isNewUser}
+            tab={applicationsTab}
+            onTabChange={setApplicationsTab}
+            offers={offers}
+            offersLoading={offersLoading}
+            offersError={offersError}
+            busyOfferIds={busyOfferIds}
+            onOpenOfferJob={(job: Job) => openJob(job, "applications")}
+            onAcceptOffer={acceptOffer}
+            onDeclineOffer={declineOffer}
           />
         )}
         {screen === "profile" && (

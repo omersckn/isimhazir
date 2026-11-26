@@ -49,7 +49,7 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [x] Başvuruda otomatik "Başvurunuz İletildi" bildirimi (`0003`, tetikleyici)
 - [x] İşveren modu: ilan açma (kapak + galeri, `job-images` bucket), yayından kaldırma, başvuru onay/ret, işçi daveti (`0005`)
 - [x] İşçi / işveren hesap tipi ve tipe özel giriş-kayıt ekranları (`0006`)
-- [ ] İşçinin gelen davetleri görüp yanıtlayacağı ekran (RLS hazır; şu an yalnızca bildirim)
+- [x] İşçinin gelen davetleri görüp yanıtlayacağı "Gelen Teklifler" sekmesi; kabul edince otomatik başvuru (`0009`)
 - [ ] İlan düzenleme formu (RLS hazır)
 - [ ] Bildirim ve başvurular için Realtime (şu an ekran değişiminde yenilenir)
 - [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
