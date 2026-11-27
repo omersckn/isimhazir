@@ -1,10 +1,11 @@
 import type React from "react";
 import { useRef, useState } from "react";
-import { Building2, ImagePlus, Loader2, Lock, Plus, Save, X } from "lucide-react";
+import { Building2, ImagePlus, Loader2, LocateFixed, Lock, Plus, Save, X } from "lucide-react";
 import type { Business, BusinessInput, ShowToast } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { JobImageError, removeJobImages, uploadJobImage } from "@/lib/services/jobs";
 import { MAX_BUSINESS_GALLERY } from "@/lib/services/businesses";
+import { type Coords, geocodePlace, requestDeviceLocation } from "@/lib/geo";
 import { CATEGORIES } from "@/data/categories";
 import { fieldLabelStyle, fieldStyle } from "@/components/settings/styles";
 import { BottomSheet, PrimaryButton, font } from "@/components/employer/ui";
@@ -81,6 +82,9 @@ export function BusinessFormSheet({
   const [logo, setLogo] = useState<string | null>(business?.logoUrl ?? null);
   const [cover, setCover] = useState<string | null>(business?.coverUrl ?? null);
   const [gallery, setGallery] = useState<string[]>(business?.galleryUrls ?? []);
+  // Kesin konum (cihazdan). Yoksa kayıtta konum metninden il/ilçe koordinatı çıkarılır (lib/geo.ts).
+  const [deviceCoords, setDeviceCoords] = useState<Coords | null>(null);
+  const [locating, setLocating] = useState(false);
   const [uploading, setUploading] = useState<Slot | null>(null);
   const [saving, setSaving] = useState(false);
   // Bu oturumda yüklenen ama kaydedilmeyen görseller kapanışta silinir.
@@ -149,7 +153,23 @@ export function BusinessFormSheet({
       return;
     }
     setSaving(true);
-    const ok = await onSave({ name, businessType, category, location, address, description, logoUrl: logo, coverUrl: cover, galleryUrls: gallery });
+    // Koordinat önceliği: bu oturumda alınan cihaz konumu → konum değişmediyse kayıtlı koordinat → il/ilçe eşleşmesi.
+    const locationChanged = location.trim() !== (business?.location ?? "").trim();
+    const kept = !locationChanged && business?.latitude != null && business?.longitude != null ? { lat: business.latitude, lng: business.longitude } : null;
+    const coords = deviceCoords ?? kept ?? geocodePlace(location);
+    const ok = await onSave({
+      name,
+      businessType,
+      category,
+      location,
+      address,
+      description,
+      logoUrl: logo,
+      coverUrl: cover,
+      galleryUrls: gallery,
+      latitude: coords?.lat ?? null,
+      longitude: coords?.lng ?? null,
+    });
     setSaving(false);
     if (ok) {
       saved.current = true;
@@ -263,9 +283,46 @@ export function BusinessFormSheet({
           </div>
         )}
 
-        <Field label="Konum" hint="İlanların bu konumla yayınlanır.">
-          <input value={location} onChange={(e) => setLocation(e.target.value.slice(0, 120))} placeholder="Örn: Moda, Kadıköy" style={fieldStyle} />
+        <Field
+          label="Konum"
+          hint={
+            deviceCoords
+              ? "Cihaz konumu kaydedilecek; işçilere mesafe buna göre gösterilir."
+              : geocodePlace(location)
+                ? "İlanların bu konumla yayınlanır; mesafe ilçe/il merkezine göre yaklaşık hesaplanır."
+                : "İlçe ve il yaz (ör. Kadıköy, İstanbul) ki işçiler mesafeyi görebilsin."
+          }
+        >
+          <input
+            value={location}
+            onChange={(e) => {
+              setLocation(e.target.value.slice(0, 120));
+            }}
+            placeholder="Örn: Moda, Kadıköy, İstanbul"
+            style={fieldStyle}
+          />
         </Field>
+        <button
+          type="button"
+          disabled={locating}
+          onClick={async () => {
+            setLocating(true);
+            try {
+              const point = await requestDeviceLocation();
+              setDeviceCoords({ lat: point.lat, lng: point.lng });
+              showToast("Konum alındı; kaydettiğinde işletmene işlenecek");
+            } catch (err) {
+              showToast(err instanceof Error ? err.message : "Konum alınamadı", errorIcon);
+            } finally {
+              setLocating(false);
+            }
+          }}
+          className="-mt-2 self-start flex items-center gap-1.5 cursor-pointer disabled:cursor-wait"
+          style={font(600, 11, deviceCoords ? COLORS.success : COLORS.primary)}
+        >
+          {locating ? <Loader2 size={13} className="motion-safe:animate-spin" /> : <LocateFixed size={13} />}
+          {deviceCoords ? "Cihaz konumu alındı" : "Mevcut konumumu kullan (işletmedeysen)"}
+        </button>
         <Field label="Adres / Tarif (isteğe bağlı)">
           <input value={address} onChange={(e) => setAddress(e.target.value.slice(0, 200))} placeholder="Örn: Moda Cad. No: 12, iskeleye 5 dk" style={fieldStyle} />
         </Field>

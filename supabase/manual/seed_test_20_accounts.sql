@@ -4,34 +4,29 @@
 -- Ön koşul : 0001–0012 migration'ları çalıştırılmış olmalı (0012: işletmeler ve değerlendirmeler).
 -- Çalıştırma: Supabase > SQL Editor'e dosyanın TAMAMINI yapıştırıp bir kez "Run".
 --            Tek DO bloğu olduğu için hata olursa hiçbir şey eklenmez.
---            Sondaki SELECT, hesapların özetini (e-posta, şifre, puan, rozet) tablo olarak döner.
+--            Sondaki SELECT, hesapların özetini (e-posta, üretilen şifre, puan, rozet) tablo olarak döner.
 -- Geri alma : supabase/manual/cleanup_test_accounts.sql (yalnızca @isimhazir.test hesaplarını siler).
 --
--- UYARI: Şifreler bu dosyada açık metin olarak yazılıdır; yalnızca test/staging projesinde kullanın.
+-- GÜVENLİK:
+--   * Bu dosyada şifre YOKTUR. Her hesabın şifresi çalıştırma anında rastgele üretilir ve yalnızca
+--     sondaki özet tablosunda bir kez gösterilir. Tabloyu repoya, sohbete veya paylaşılan bir belgeye
+--     yapıştırmayın; gerekiyorsa parola yöneticisine kaydedin.
+--   * Yalnızca test/staging projesinde çalıştırın. Projede @isimhazir.test dışında hesap varsa betik
+--     durur; bilerek paylaşılan bir projede çalıştırmak için aşağıdaki v_allow_shared_project değerini
+--     true yapmanız gerekir (önerilmez: gerçek kullanıcılar test işletmelerini/ilanlarını görür).
+--   * Şifreleri unutursanız veya sızdıysa: supabase/manual/rotate_test_passwords.sql (hesapları silmez).
 --
--- Hesaplar (giriş: e-posta + şifre; e-postalar onaylı oluşturulur):
---   İŞÇİLER
---   isci01@isimhazir.test    Garson!4821       Elif Arslan       Garsonluk / Catering
---   isci02@isimhazir.test    Depo!7364         Burak Yıldız      Depo / Lojistik
---   isci03@isimhazir.test    Kurye!5190        Kaan Doğan        Motorlu Kurye
---   isci04@isimhazir.test    Temiz!2847        Ayşe Korkmaz      Temizlik
---   isci05@isimhazir.test    Tester!6603       Deniz Aksoy       Mobil / Web Test
---   isci06@isimhazir.test    Guven!3958        Serkan Polat      Güvenlik
---   isci07@isimhazir.test    Kasa!8142         Zeynep Aydın      Kasiyer
---   isci08@isimhazir.test    Fuar!2716         Selin Erdem       Fuar / Etkinlik Hostluğu
---   isci09@isimhazir.test    Saha!9035         Hasan Çelik       İnşaat / Saha Destek
---   isci10@isimhazir.test    Barista!4479      Merve Güneş       Barista / Mutfak
---   İŞVERENLER
---   isveren01@isimhazir.test Catering#5832     İstanbul Catering & Organizasyon
---   isveren02@isimhazir.test Lojistik#2671     Anadolu Depo Lojistik
---   isveren03@isimhazir.test Paket#9406        Hızlı Paket Kurye Hizmetleri
---   isveren04@isimhazir.test EgeTemiz#3185     Ege Profesyonel Temizlik
---   isveren05@isimhazir.test KodcuLab#7720     Kodçu Yazılım Test Lab
---   isveren06@isimhazir.test Kalkan#4593       Kalkan Özel Güvenlik
---   isveren07@isimhazir.test Market#6308       Merkez Market
---   isveren08@isimhazir.test FuarKongre#1947   Marmara Fuar & Kongre
---   isveren09@isimhazir.test BursaYapi#8264    Bursa Yapı İnşaat
---   isveren10@isimhazir.test KahveDurak#5051   Kahve Durağı Kafe & Mutfak
+-- Hesaplar (giriş: e-posta + üretilen şifre; e-postalar onaylı oluşturulur):
+--   İŞÇİLER    isci01@isimhazir.test … isci10@isimhazir.test
+--     01 Elif Arslan (Garsonluk/Catering)   02 Burak Yıldız (Depo/Lojistik)   03 Kaan Doğan (Motorlu Kurye)
+--     04 Ayşe Korkmaz (Temizlik)            05 Deniz Aksoy (Mobil/Web Test)   06 Serkan Polat (Güvenlik)
+--     07 Zeynep Aydın (Kasiyer)             08 Selin Erdem (Fuar Hostluğu)    09 Hasan Çelik (İnşaat/Saha)
+--     10 Merve Güneş (Barista/Mutfak)
+--   İŞVERENLER isveren01@isimhazir.test … isveren10@isimhazir.test
+--     01 İstanbul Catering & Organizasyon   02 Anadolu Depo Lojistik          03 Hızlı Paket Kurye Hizmetleri
+--     04 Ege Profesyonel Temizlik           05 Kodçu Yazılım Test Lab         06 Kalkan Özel Güvenlik
+--     07 Merkez Market                      08 Marmara Fuar & Kongre          09 Bursa Yapı İnşaat
+--     10 Kahve Durağı Kafe & Mutfak
 --
 -- Puanlar: her tamamlanan iş için işverenin işçiye verdiği puan/yorum ve (ödenmiş işlerde) işçinin
 -- işverene verdiği puan/yorum public.reviews tablosuna yazılır (0012). Rozetler, onaylı iş sayısı ve
@@ -57,6 +52,15 @@ as $f$
     || (array['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'])[extract(month from d)::int]
     || ' ' || extract(year from d)::int || ', '
     || (array['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'])[extract(dow from d)::int + 1];
+$f$;
+
+-- Okunabilir rastgele şifre: "Ih-" + 10 onaltılık karakter + "!" (büyük/küçük harf, rakam, sembol).
+create or replace function pg_temp.random_password()
+returns text
+language sql
+volatile
+as $f$
+  select 'Ih-' || encode(extensions.gen_random_bytes(5), 'hex') || '!';
 $f$;
 
 -- Onaylı e-posta/şifre hesabı açar; profil handle_new_user tetikleyicisiyle oluşur.
@@ -97,76 +101,79 @@ $f$;
 do $seed$
 declare
   v_base date := current_date;
+  -- Gerçek kullanıcıların olduğu projede çalıştırmak için bilerek true yapın (önerilmez).
+  v_allow_shared_project boolean := false;
+  v_pw text;
 
   -- -------------------------------------------------------------------------
   -- İşverenler: profil, kart, ilan varsayılanları, geçmiş ilan başlıkları ve 2 aktif ilan
   -- active.d: bugüne göre gün farkı (negatifse ilan tarihi geçmiştir ve pasif açılır)
   -- -------------------------------------------------------------------------
   v_emps jsonb := $json$[
-  {"n":1,"email":"isveren01@isimhazir.test","pw":"Catering#5832","name":"İstanbul Catering & Organizasyon","contact":"Hakan Öztürk","phone":"0212 555 10 01",
+  {"n":1,"email":"isveren01@isimhazir.test","name":"İstanbul Catering & Organizasyon","contact":"Hakan Öztürk","phone":"0212 555 10 01",
    "headline":"Düğün, gala ve kurumsal catering","loc":"Beşiktaş, İstanbul","cat":"Garson","pay":"900 ₺ / Günlük","hours":"17:00 - 23:30","wt":"Yarı Zamanlı","diff":"Orta","dist":3,"rating":4.8,"reviews":128,"days":520,
    "card":["Visa","4242",12,2029],
    "bio":"2011'den beri İstanbul Avrupa yakasında düğün, nişan, gala ve kurumsal davetlere catering ve servis ekibi sağlıyoruz. Organizasyon başına 10–40 kişilik ekiplerle çalışıyor, servis öncesi kısa brifing ve yemek veriyoruz.",
    "past":["Düğün Servis Garsonu","Kurumsal Gala Garsonu","Kokteyl Servis Personeli","Nişan Organizasyonu Garsonu"],
    "active":[{"t":"Gala Yemeği Servis Garsonu","d":14,"desc":"400 kişilik kurumsal gala yemeğinde set menü servisi yapacak, siyah pantolon ve beyaz gömleği olan deneyimli garsonlar arıyoruz. Servis öncesi 16:30 brifing."},
              {"t":"Hafta Sonu Düğün Garsonu","d":8,"desc":"Kır düğününde açık büfe ve içecek servisi. Ulaşım servisle Beşiktaş'tan sağlanır, yemek verilir."}]},
-  {"n":2,"email":"isveren02@isimhazir.test","pw":"Lojistik#2671","name":"Anadolu Depo Lojistik","contact":"Murat Kılıç","phone":"0216 555 20 02",
+  {"n":2,"email":"isveren02@isimhazir.test","name":"Anadolu Depo Lojistik","contact":"Murat Kılıç","phone":"0216 555 20 02",
    "headline":"E-ticaret depolama ve sevkiyat","loc":"Tuzla, İstanbul","cat":"Depo","pay":"1.400 ₺ / Günlük","hours":"08:00 - 17:00","wt":"Tam Zamanlı","diff":"Zor / Fiziksel Güç Gerektirir","dist":18,"rating":4.4,"reviews":73,"days":610,
    "card":["Mastercard","5454",8,2028],
    "bio":"Tuzla'daki 12.000 m² depomuzda e-ticaret markaları için depolama, sipariş toplama ve sevkiyat yapıyoruz. Yoğun kampanya dönemlerinde günlük ek personelle çalışıyoruz; iş güvenliği ekipmanı tarafımızdan verilir.",
    "past":["Palet Yükleme Elemanı","Sipariş Toplama Personeli","Sevkiyat Hazırlık Elemanı"],
    "active":[{"t":"Sevkiyat ve Yükleme Elemanı","d":-1,"desc":"Kampanya sevkiyatında koli taşıma, palet streçleme ve araç yükleme. Çelik burunlu ayakkabı ve yelek verilir."},
              {"t":"Forkliftli Depo Düzenleme Elemanı","d":6,"desc":"Raf düzenleme ve sayım günü. Forklift sertifikası olanlar tercih sebebidir; el terminali kullanımı öğretilir."}]},
-  {"n":3,"email":"isveren03@isimhazir.test","pw":"Paket#9406","name":"Hızlı Paket Kurye Hizmetleri","contact":"Emre Aktaş","phone":"0216 555 30 03",
+  {"n":3,"email":"isveren03@isimhazir.test","name":"Hızlı Paket Kurye Hizmetleri","contact":"Emre Aktaş","phone":"0216 555 30 03",
    "headline":"Anadolu yakası paket ve evrak teslimatı","loc":"Kadıköy, İstanbul","cat":"Kurye","pay":"1.050 ₺ / Günlük","hours":"10:00 - 19:00","wt":"Tam Zamanlı","diff":"Orta","dist":7,"rating":4.6,"reviews":94,"days":700,
    "card":["Troy","6011",3,2030],
    "bio":"Kadıköy merkezli kurye firmasıyız; restoran, eczane ve ofislere Anadolu yakası genelinde paket ve evrak teslimatı yapıyoruz. Yakıt desteği ve kask/yağmurluk ekipmanı veriyoruz.",
    "past":["Motorlu Kurye (Gün Boyu)","Akşam Yoğunluğu Kuryesi","Hafta Sonu Paket Kuryesi"],
    "active":[{"t":"Öğle Saati Motorlu Kurye","d":0,"desc":"11:00–15:00 arası restoran siparişleri. Kendi motoru olan, A2 ehliyetli kurye arkadaş arıyoruz; yakıt desteği verilir."},
              {"t":"Yoğun Dönem Ek Motorlu Kurye","d":12,"desc":"Kampanya haftasında Kadıköy–Ataşehir–Üsküdar hattında gün boyu teslimat. Günlük ödeme."}]},
-  {"n":4,"email":"isveren04@isimhazir.test","pw":"EgeTemiz#3185","name":"Ege Profesyonel Temizlik","contact":"Gülşen Yalçın","phone":"0232 555 40 04",
+  {"n":4,"email":"isveren04@isimhazir.test","name":"Ege Profesyonel Temizlik","contact":"Gülşen Yalçın","phone":"0232 555 40 04",
    "headline":"Ofis, otel ve ev temizliği","loc":"Konak, İzmir","cat":"Temizlik","pay":"850 ₺ / Günlük","hours":"08:00 - 15:00","wt":"Yarı Zamanlı","diff":"Kolay","dist":15,"rating":4.5,"reviews":61,"days":480,
    "card":["Visa","1881",11,2028],
    "bio":"İzmir genelinde ofis, otel ve konutlara profesyonel temizlik hizmeti veriyoruz. Malzeme ve ekipman bizden; ekiplerimize hijyen ve kimyasal kullanımı eğitimi veriyoruz.",
    "past":["Ofis Genel Temizlik","Ev Derin Temizlik","Mağaza Açılış Temizliği"],
    "active":[{"t":"Ofis Katı Genel Temizlik","d":5,"desc":"Alsancak'ta 3 katlı ofiste genel temizlik, cam ve mutfak alanı. Malzemeler tarafımızdan sağlanır."},
              {"t":"Otel Odası Hazırlık Personeli","d":10,"desc":"Butik otelde oda hazırlığı, çarşaf değişimi ve banyo temizliği. Daha önce kat hizmetlerinde çalışanlar tercih edilir."}]},
-  {"n":5,"email":"isveren05@isimhazir.test","pw":"KodcuLab#7720","name":"Kodçu Yazılım Test Lab","contact":"Onur Şen","phone":"0212 555 50 05",
+  {"n":5,"email":"isveren05@isimhazir.test","name":"Kodçu Yazılım Test Lab","contact":"Onur Şen","phone":"0212 555 50 05",
    "headline":"Mobil ve web uygulamaları için test hizmeti","loc":"Levent, İstanbul","cat":"Teknoloji","pay":"1.500 ₺ / Günlük","hours":"10:00 - 18:00","wt":"Tam Zamanlı","diff":"Orta","dist":6,"rating":4.7,"reviews":37,"days":400,
    "card":["Mastercard","4444",6,2029],
    "bio":"Fintech ve e-ticaret şirketlerinin mobil ve web uygulamalarına manuel ve otomasyon test hizmeti veriyoruz. Test günlerinde cihaz parkurumuzu (20+ Android/iOS cihaz) kullanıyoruz.",
    "past":["Mobil Uygulama Test Uzmanı","Ödeme Akışı Test Günü","Web Sitesi Kullanılabilirlik Testi"],
    "active":[{"t":"Mobil Uygulama Manuel Test Uzmanı","d":9,"desc":"Bankacılık uygulamasının yeni sürümünde test senaryolarını koşacak, hataları Jira'ya raporlayacak test uzmanı arıyoruz."},
              {"t":"Web Panel Regresyon Testi","d":16,"desc":"Yönetim panelinin sürüm öncesi regresyon testi. Temel HTML/tarayıcı geliştirici araçları bilgisi beklenir."}]},
-  {"n":6,"email":"isveren06@isimhazir.test","pw":"Kalkan#4593","name":"Kalkan Özel Güvenlik","contact":"Tolga Ateş","phone":"0212 555 60 06",
+  {"n":6,"email":"isveren06@isimhazir.test","name":"Kalkan Özel Güvenlik","contact":"Tolga Ateş","phone":"0212 555 60 06",
    "headline":"Site, AVM ve etkinlik güvenliği","loc":"Maslak, İstanbul","cat":"Güvenlik","pay":"1.150 ₺ / Günlük","hours":"20:00 - 08:00","wt":"Tam Zamanlı","diff":"Orta","dist":9,"rating":4.6,"reviews":88,"days":900,
    "card":["Visa","3007",9,2029],
    "bio":"Konut siteleri, AVM'ler ve konser/etkinlik alanları için özel güvenlik hizmeti veriyoruz. Görevlendirdiğimiz personelin geçerli ÖGG kimlik kartı olması zorunludur.",
    "past":["Gece Vardiyası Site Güvenliği","Etkinlik Giriş Kontrolü","Otopark Güvenlik Görevlisi"],
    "active":[{"t":"Konser Alanı Giriş Kontrol Görevlisi","d":13,"desc":"Açık hava konserinde turnike, üst araması ve kalabalık yönlendirme. Geçerli ÖGG kartı şart."},
              {"t":"AVM Gece Güvenlik Görevlisi","d":6,"desc":"AVM gece devriyesi ve kamera izleme. 12 saatlik vardiya; yemek ve servis sağlanır."}]},
-  {"n":7,"email":"isveren07@isimhazir.test","pw":"Market#6308","name":"Merkez Market","contact":"Sevgi Uçar","phone":"0312 555 70 07",
+  {"n":7,"email":"isveren07@isimhazir.test","name":"Merkez Market","contact":"Sevgi Uçar","phone":"0312 555 70 07",
    "headline":"Ankara'da 6 şubeli market zinciri","loc":"Çankaya, Ankara","cat":"Kasiyer","pay":"900 ₺ / Günlük","hours":"10:00 - 19:00","wt":"Tam Zamanlı","diff":"Kolay","dist":4,"rating":4.7,"reviews":112,"days":800,
    "card":["Troy","7720",1,2030],
    "bio":"Çankaya ve Yenimahalle'de 6 şubeyle hizmet veren yerel market zinciriyiz. Kampanya ve hafta sonu yoğunluklarında kasa ve reyon için günlük personel alıyoruz.",
    "past":["Kasiyer (Tam Gün)","Hafta Sonu Kasa Personeli","Kampanya Günü Ek Kasiyer"],
    "active":[{"t":"Hafta Sonu Kasiyer","d":7,"desc":"Kızılay şubemizde ürün okutma, nakit ve kartlı tahsilat. Kasa deneyimi olanlar tercih edilir."},
              {"t":"Ek Kasa Personeli (Kampanya Dönemi)","d":18,"desc":"İndirim haftasında açılan ek kasalarda çalışacak personel. Kısa kasa eğitimi verilir."}]},
-  {"n":8,"email":"isveren08@isimhazir.test","pw":"FuarKongre#1947","name":"Marmara Fuar & Kongre","contact":"Cem Tunalı","phone":"0212 555 80 08",
+  {"n":8,"email":"isveren08@isimhazir.test","name":"Marmara Fuar & Kongre","contact":"Cem Tunalı","phone":"0212 555 80 08",
    "headline":"Fuar, kongre ve lansman organizasyonu","loc":"Yeşilköy, İstanbul","cat":"Etkinlik","pay":"1.300 ₺ / Günlük","hours":"09:00 - 19:00","wt":"Yarı Zamanlı","diff":"Kolay","dist":11,"rating":4.9,"reviews":65,"days":650,
    "card":["Visa","9001",4,2030],"card2":["Troy","5566",10,2028],
    "bio":"Uluslararası fuar, kongre ve ürün lansmanları için karşılama, kayıt ve yönlendirme ekipleri kuruyoruz. Yabancı dil bilen host/hosteslerle çalışmayı önemsiyoruz.",
    "past":["Fuar Karşılama Hostu","Kongre Kayıt Görevlisi","Lansman Etkinliği Hostesi"],
    "active":[{"t":"Teknoloji Fuarı Karşılama Hostu","d":-2,"desc":"Teknoloji fuarında ziyaretçi karşılama ve stant yönlendirme. İngilizce iletişim kurabilen adaylar tercih edilir."},
              {"t":"Uluslararası Kongre Kayıt Masası","d":11,"desc":"Tıp kongresinde kayıt masası, yaka kartı dağıtımı ve salon yönlendirme. İyi derecede İngilizce şart."}]},
-  {"n":9,"email":"isveren09@isimhazir.test","pw":"BursaYapi#8264","name":"Bursa Yapı İnşaat","contact":"Kemal Arıkan","phone":"0224 555 90 09",
+  {"n":9,"email":"isveren09@isimhazir.test","name":"Bursa Yapı İnşaat","contact":"Kemal Arıkan","phone":"0224 555 90 09",
    "headline":"Konut ve ticari yapı projeleri","loc":"Nilüfer, Bursa","cat":"İnşaat","pay":"1.250 ₺ / Günlük","hours":"08:00 - 17:00","wt":"Tam Zamanlı","diff":"Zor / Fiziksel Güç Gerektirir","dist":5,"rating":4.3,"reviews":42,"days":750,
    "card":["Mastercard","2718",7,2028],
    "bio":"Nilüfer ve Osmangazi'de konut ve ticari yapı projeleri yürütüyoruz. Şantiyelerimizde saha destek ve malzeme taşıma için günlük personel çalıştırıyoruz; baret, eldiven ve yelek verilir.",
    "past":["Şantiye Saha Destek Elemanı","Malzeme Taşıma Elemanı","İnşaat Sonrası Temizlik"],
    "active":[{"t":"Şantiye Saha Destek Elemanı","d":4,"desc":"Kaba inşaat aşamasında malzeme taşıma, alan düzenleme ve ustalara destek. İş güvenliği eğitimi sahada verilir."},
              {"t":"İnşaat Sonrası Kaba Temizlik","d":8,"desc":"Teslime hazırlanan bloklarda moloz toplama ve kaba temizlik. Fiziksel olarak dayanıklı ekip arkadaşları arıyoruz."}]},
-  {"n":10,"email":"isveren10@isimhazir.test","pw":"KahveDurak#5051","name":"Kahve Durağı Kafe & Mutfak","contact":"Derya Bulut","phone":"0216 555 10 10",
+  {"n":10,"email":"isveren10@isimhazir.test","name":"Kahve Durağı Kafe & Mutfak","contact":"Derya Bulut","phone":"0216 555 10 10",
    "headline":"Moda'da üçüncü nesil kahve ve brunch","loc":"Moda, Kadıköy","cat":"Garson","pay":"950 ₺ / Günlük","hours":"08:00 - 16:00","wt":"Yarı Zamanlı","diff":"Kolay","dist":2,"rating":4.8,"reviews":57,"days":430,
    "card":["Visa","6464",2,2029],
    "bio":"Moda'da üçüncü nesil kahve ve hafta sonu brunch'ı sunan 45 kişilik bir kafeyiz. Hafta sonu yoğunluğunda bar ve mutfak için yardımcı arıyoruz.",
@@ -185,63 +192,63 @@ declare
   -- 14 = 5+ depo, 15 = etkinlikte yetkinlik, 5 = gece + gündüz vardiyası, 1/10 = iletişim.
   -- -------------------------------------------------------------------------
   v_wks jsonb := $json$[
-  {"n":1,"email":"isci01@isimhazir.test","pw":"Garson!4821","name":"Elif Arslan","phone":"0532 410 11 01","loc":"Beşiktaş, İstanbul","sector":"Garsonluk / Catering",
+  {"n":1,"email":"isci01@isimhazir.test","name":"Elif Arslan","phone":"0532 410 11 01","loc":"Beşiktaş, İstanbul","sector":"Garsonluk / Catering",
    "title":"Deneyimli Garson · Catering Servis","days":240,"verified":true,
    "skills":["Müşteri İlişkileri","İletişim Becerisi","POS Kullanımı","Ekip Çalışması","Esnek Saatler"],
    "badges":[16,2,3,11,10,6,8],"show":[2,11,3,10,6],"ready_newest":true,
    "hist":[{"e":1,"r":[5,5,5,4,5,5,5,5]},{"e":10,"t":"Kafe Servis Elemanı","r":[5]}],
    "cv":"Merhaba, ben Elif. 4 yıldır düğün, nişan ve kurumsal davetlerde servis ekiplerinde çalışıyorum.\n\nDENEYİM\n• 2022–2024 · Beşiktaş'ta 120 kişilik bir restoranda tam zamanlı garson, son 8 ay şef garson yardımcısı\n• 2024– · Serbest servis personeli: açık büfe, set menü ve kokteyl servisi; 300+ kişilik salonlarda masa bölgesi sorumluluğu\n\nGÜÇLÜ YÖNLER\n• Servis sırası, üçlü tabak taşıma ve temel şarap servisi\n• POS cihazıyla adisyon açma ve hesap kapatma\n• Yoğun anlarda sakin kalma, misafir taleplerini hızlıca çözme\n\nEĞİTİM & BELGELER\n• Hijyen Eğitimi Sertifikası (2023)\n• Turizm ve Otel İşletmeciliği önlisans (devam ediyor)\n\nUYGUNLUK: Akşam ve hafta sonu vardiyaları, Avrupa yakası."},
-  {"n":2,"email":"isci02@isimhazir.test","pw":"Depo!7364","name":"Burak Yıldız","phone":"0533 420 22 02","loc":"Tuzla, İstanbul","sector":"Depo / Lojistik",
+  {"n":2,"email":"isci02@isimhazir.test","name":"Burak Yıldız","phone":"0533 420 22 02","loc":"Tuzla, İstanbul","sector":"Depo / Lojistik",
    "title":"Depo & Sevkiyat Elemanı","days":150,"verified":true,
    "skills":["Saha Hizmetleri","Ekip Çalışması","B Sınıfı Ehliyet","Esnek Saatler"],
    "badges":[16,3,14,6],"show":[14,3,6,16],
    "hist":[{"e":2,"r":[5,4,5,4,5,4]},{"e":9,"t":"Malzeme Taşıma Elemanı","r":[5]}],
    "cv":"Depo ve sevkiyat operasyonlarında 3 yıllık deneyime sahibim; ağır yük ve vardiyalı çalışmaya alışığım.\n\nDENEYİM\n• 2021–2023 · Gebze'de bir 3PL deposunda sipariş toplama ve paketleme (günde ortalama 350 kalem)\n• 2023– · Kampanya dönemlerinde günlük depo personeli: palet yükleme, streçleme, araç yükleme ve sayım\n\nYETKİNLİKLER\n• El terminali ile barkodlu toplama, temel WMS ekranları\n• Transpalet kullanımı; Forklift Operatörlüğü Belgesi (2024)\n• B sınıfı ehliyet, Tuzla–Pendik–Gebze arası kendi aracıyla ulaşım\n\nİŞ GÜVENLİĞİ: Temel İSG eğitimi, KKD kullanımına özen.\n\nUYGUNLUK: Tüm vardiyalar, gece vardiyası dahil."},
-  {"n":3,"email":"isci03@isimhazir.test","pw":"Kurye!5190","name":"Kaan Doğan","phone":"0535 430 33 03","loc":"Kadıköy, İstanbul","sector":"Motorlu Kurye",
+  {"n":3,"email":"isci03@isimhazir.test","name":"Kaan Doğan","phone":"0535 430 33 03","loc":"Kadıköy, İstanbul","sector":"Motorlu Kurye",
    "title":"Motorlu Kurye · Anadolu Yakası","days":300,"verified":true,
    "skills":["Kurye Tecrübesi","B Sınıfı Ehliyet","Esnek Saatler","Hızlı Öğrenme"],
    "badges":[16,2,3,9,12,6,8],"show":[12,2,9,3,6],
    "hist":[{"e":3,"r":[5,5,4,5,5,5,4,5,5,5,5,5]}],
    "cv":"5 yıldır İstanbul Anadolu yakasında motorlu kurye olarak çalışıyorum; restoran, eczane ve evrak teslimatlarında deneyimliyim.\n\nDENEYİM\n• 2020–2023 · Bir yemek sipariş platformunda tam zamanlı kurye (Kadıköy–Ataşehir bölgesi)\n• 2023– · Serbest kurye: kurumsal evrak, e-ticaret ve acil teslimatlar\n\nEKİPMAN & BELGELER\n• A2 ve B sınıfı ehliyet, 5 yıldır kazasız sürüş\n• Kendi 150 cc motosikletim, kask, mont ve yağmurluk\n• Telefon tutucu ve powerbank; navigasyon ve kurye uygulamalarını rahat kullanırım\n\nGÜÇLÜ YÖNLER\n• Kadıköy, Üsküdar, Ataşehir ve Maltepe ara sokak bilgisi\n• Teslimat fotoğrafı ve imza adımlarını eksiksiz uygulama\n\nUYGUNLUK: Hafta içi tam gün, hafta sonu akşam."},
-  {"n":4,"email":"isci04@isimhazir.test","pw":"Temiz!2847","name":"Ayşe Korkmaz","phone":"0536 440 44 04","loc":"Konak, İzmir","sector":"Temizlik",
+  {"n":4,"email":"isci04@isimhazir.test","name":"Ayşe Korkmaz","phone":"0536 440 44 04","loc":"Konak, İzmir","sector":"Temizlik",
    "title":"Profesyonel Temizlik Personeli","days":120,"verified":true,
    "skills":["Saha Hizmetleri","Ekip Çalışması","Esnek Saatler"],
    "badges":[16,2,3,13,6],"show":[13,2,3,6,16],"ready_newest":true,
    "hist":[{"e":4,"r":[5,5,5,5,5,5]}],
    "cv":"Ofis, ev ve otel temizliğinde 6 yıllık deneyimim var. Detaylı ve planlı çalışmayı severim.\n\nDENEYİM\n• 2018–2022 · İzmir'de 4 yıldızlı bir otelde kat hizmetleri personeli (günde 14–16 oda)\n• 2022– · Ofis ve konutlarda genel ve derin temizlik, taşınma sonrası temizlik\n\nYETKİNLİKLER\n• Kimyasal seçimi ve doğru seyreltme, renk kodlu bez sistemi\n• Cam, mutfak ve ıslak alan detay temizliği\n• Halı yıkama ve zemin cilalama makinesi kullanımı\n\nBELGELER: Hijyen Eğitimi Sertifikası, Temel İlk Yardım (2024)\n\nUYGUNLUK: Hafta içi sabah vardiyaları, Konak–Karşıyaka–Bornova."},
-  {"n":5,"email":"isci05@isimhazir.test","pw":"Tester!6603","name":"Deniz Aksoy","phone":"0537 450 55 05","loc":"Ataşehir, İstanbul","sector":"Mobil / Web Test",
+  {"n":5,"email":"isci05@isimhazir.test","name":"Deniz Aksoy","phone":"0537 450 55 05","loc":"Ataşehir, İstanbul","sector":"Mobil / Web Test",
    "title":"Mobil & Web Test Uzmanı (Junior)","days":35,"verified":true,
    "skills":["Teknik Destek","Hızlı Öğrenme","React","Python","İngilizce"],
    "badges":[16,1,6],"show":[1,6,16],
    "hist":[{"e":5,"r":[5,4,5]}],
    "cv":"Bilgisayar Mühendisliği 4. sınıf öğrencisiyim; yazılım test süreçlerine odaklanıyorum.\n\nDENEYİM\n• 2025 Yaz · Bir e-ticaret şirketinde QA stajyeri: 200+ test senaryosu yazımı ve koşumu\n• Serbest test günleri: Android/iOS uygulamalarında manuel ve keşif testleri\n\nARAÇLAR\n• Jira, TestRail, Postman (REST API testleri), Chrome DevTools\n• Python ile basit otomasyon betikleri, React ile küçük arayüz projeleri\n• Android Studio emülatörleri ve gerçek cihazlarda ekran kaydıyla hata raporlama\n\nDİL: İngilizce (B2), teknik dokümanları rahat okurum.\n\nHEDEF: ISTQB Foundation sertifikası (hazırlanıyorum)."},
-  {"n":6,"email":"isci06@isimhazir.test","pw":"Guven!3958","name":"Serkan Polat","phone":"0538 460 66 06","loc":"Sarıyer, İstanbul","sector":"Güvenlik",
+  {"n":6,"email":"isci06@isimhazir.test","name":"Serkan Polat","phone":"0538 460 66 06","loc":"Sarıyer, İstanbul","sector":"Güvenlik",
    "title":"Özel Güvenlik Görevlisi (Silahsız)","days":210,"verified":true,
    "skills":["İletişim Becerisi","Saha Hizmetleri","Esnek Saatler","Ekip Çalışması"],
    "badges":[16,3,5,6,8],"show":[5,3,6,8,16],
    "hist":[{"e":6,"r":[4,5,3,4,5,4]},{"e":8,"t":"Fuar Alanı Güvenlik Desteği","r":[4,5]}],
    "extra":[{"pos":3,"e":6,"state":"disputed","note":"Vardiya devrine 40 dakika geç gelindi; devir tutanağı eksik dolduruldu."}],
    "cv":"Geçerli ÖGG kimlik kartına (silahsız) sahibim; site, AVM ve etkinlik güvenliğinde 5 yıllık deneyimim var.\n\nDENEYİM\n• 2019–2022 · Sarıyer'de 400 konutluk bir sitede giriş kontrol ve devriye\n• 2022–2024 · AVM'de X-ray cihazı ve kapı güvenliği, kamera izleme\n• 2024– · Konser ve fuarlarda turnike, üst araması ve kalabalık yönlendirme\n\nYETKİNLİKLER\n• Gece ve gündüz vardiyalarına uyum, 12 saatlik vardiya deneyimi\n• Olay tutanağı yazımı, telsiz kullanımı, acil durum tahliye prosedürleri\n\nBELGELER: ÖGG Kimlik Kartı (geçerli), Temel İlk Yardım, Yangın Eğitimi\n\nUYGUNLUK: Tüm vardiyalar, Avrupa yakası."},
-  {"n":7,"email":"isci07@isimhazir.test","pw":"Kasa!8142","name":"Zeynep Aydın","phone":"0539 470 77 07","loc":"Çankaya, Ankara","sector":"Kasiyer",
+  {"n":7,"email":"isci07@isimhazir.test","name":"Zeynep Aydın","phone":"0539 470 77 07","loc":"Çankaya, Ankara","sector":"Kasiyer",
    "title":"Kasiyer · Perakende","days":95,"verified":true,
    "skills":["POS Kullanımı","Kasa Yönetimi","Müşteri İlişkileri","İletişim Becerisi"],
    "badges":[16,3,10,6],"show":[3,10,6,16],
    "hist":[{"e":7,"r":[5,4,5,5,4]}],
    "cv":"Perakende sektöründe 2 yıllık kasa deneyimim var; hızlı ve hatasız tahsilata önem veririm.\n\nDENEYİM\n• 2023–2025 · Ankara'da bir giyim mağazasında kasiyer ve satış danışmanı\n• 2025– · Market ve mağazalarda yoğun dönem kasiyerliği\n\nYETKİNLİKLER\n• POS ve yazar kasa kullanımı, gün sonu (Z raporu) ve kasa sayımı\n• Nakit, kredi kartı, yemek kartı ve iade/değişim işlemleri\n• Kampanya ve sadakat kartı tanımlama, müşteri itirazlarını sakin yönetme\n\nEĞİTİM: Ankara Üniversitesi İşletme bölümü (devam ediyor)\n\nUYGUNLUK: Hafta sonu tam gün, hafta içi akşam."},
-  {"n":8,"email":"isci08@isimhazir.test","pw":"Fuar!2716","name":"Selin Erdem","phone":"0541 480 88 08","loc":"Bakırköy, İstanbul","sector":"Fuar / Etkinlik Hostluğu",
+  {"n":8,"email":"isci08@isimhazir.test","name":"Selin Erdem","phone":"0541 480 88 08","loc":"Bakırköy, İstanbul","sector":"Fuar / Etkinlik Hostluğu",
    "title":"Fuar & Kongre Hostesi · İngilizce","days":270,"verified":true,
    "skills":["İngilizce","İletişim Becerisi","Müşteri İlişkileri","Moderatörlük"],
    "badges":[16,2,3,15,10,6,8],"show":[15,2,10,3,6],
    "hist":[{"e":8,"r":[5,5,5,5,4,5]},{"e":1,"t":"Kurumsal Gala Karşılama Görevlisi","r":[5]}],
    "cv":"Uluslararası fuar, kongre ve lansmanlarda 3 yıldır host/hostes olarak görev alıyorum.\n\nDENEYİM\n• İstanbul Fuar Merkezi ve CNR Expo'da 20+ fuarda stant karşılama ve ziyaretçi yönlendirme\n• Tıp ve teknoloji kongrelerinde kayıt masası, yaka kartı ve salon koordinasyonu\n• Ürün lansmanlarında sahne arkası koordinasyonu ve kısa sunum/moderatörlük\n\nDİL: İngilizce (C1), Almanca (A2)\n\nGÜÇLÜ YÖNLER\n• Protokol ve misafir karşılama kuralları, düzgün diksiyon\n• Uzun süre ayakta çalışmaya ve değişen programa hızlı uyum\n\nEĞİTİM: Halkla İlişkiler ve Tanıtım (lisans, 2024 mezun)"},
-  {"n":9,"email":"isci09@isimhazir.test","pw":"Saha!9035","name":"Hasan Çelik","phone":"0542 490 99 09","loc":"Nilüfer, Bursa","sector":"İnşaat / Saha Destek",
+  {"n":9,"email":"isci09@isimhazir.test","name":"Hasan Çelik","phone":"0542 490 99 09","loc":"Nilüfer, Bursa","sector":"İnşaat / Saha Destek",
    "title":"İnşaat Saha Destek Elemanı","days":60,"verified":false,
    "skills":["Saha Hizmetleri","Ekip Çalışması"],
    "badges":[16],"show":[16],
    "hist":[{"e":9,"r":[4,3,4,5]}],
    "extra":[{"pos":1,"e":9,"state":"awaiting"}],
    "cv":"Bursa'da şantiyelerde saha destek elemanı olarak çalışıyorum; fiziksel işlere dayanıklıyım.\n\nDENEYİM\n• 2024– · Konut şantiyelerinde malzeme taşıma, iskele kurulumuna yardım ve alan düzenleme\n• Daha önce 1 yıl mobilya atölyesinde montaj yardımcısı\n\nYETKİNLİKLER\n• Temel el aletleri ve akülü matkap kullanımı\n• Beton döküm günlerinde ekip içi destek, moloz toplama\n\nBELGELER: Temel İSG eğitimi (16 saat)\n\nNOT: Platformda yeniyim; kimlik doğrulamamı tamamlamak üzereyim.\n\nUYGUNLUK: Hafta içi tam gün, Nilüfer–Osmangazi."},
-  {"n":10,"email":"isci10@isimhazir.test","pw":"Barista!4479","name":"Merve Güneş","phone":"0543 400 10 10","loc":"Moda, Kadıköy","sector":"Barista / Mutfak",
+  {"n":10,"email":"isci10@isimhazir.test","name":"Merve Güneş","phone":"0543 400 10 10","loc":"Moda, Kadıköy","sector":"Barista / Mutfak",
    "title":"Barista & Mutfak Yardımcısı","days":15,"verified":false,
    "skills":["Müşteri İlişkileri","POS Kullanımı","Hızlı Öğrenme"],
    "badges":[16],"show":[16],
@@ -272,18 +279,23 @@ begin
   if exists (select 1 from auth.users where email like '%@isimhazir.test') then
     raise exception 'Test hesapları zaten var. Önce supabase/manual/cleanup_test_accounts.sql dosyasını çalıştırın.';
   end if;
+  -- Canlı/paylaşılan projeye yanlışlıkla test verisi basılmasını önler.
+  if not v_allow_shared_project and exists (select 1 from auth.users where email not like '%@isimhazir.test') then
+    raise exception 'Bu projede gerçek kullanıcı hesapları var. Test verisini ayrı bir test/staging projesinde çalıştırın (bilerek devam etmek için v_allow_shared_project := true).';
+  end if;
 
   -- ===================== 1) İşverenler, kartlar, aktif ilanlar =====================
   for v_e in select value from jsonb_array_elements(v_emps) loop
     v_num := (v_e->>'n')::int;
     v_created := (v_base - (v_e->>'days')::int) + time '10:00';
-    v_uid := pg_temp.seed_auth_user(v_e->>'email', v_e->>'pw', v_e->>'name', v_e->>'phone', 'employer', v_created);
+    v_pw := pg_temp.random_password();
+    v_uid := pg_temp.seed_auth_user(v_e->>'email', v_pw, v_e->>'name', v_e->>'phone', 'employer', v_created);
 
     update public.profiles
     set headline = v_e->>'headline', location = v_e->>'loc', bio = v_e->>'bio', verified = true
     where id = v_uid;
 
-    insert into seed_users values ('isveren', v_num, v_uid, v_e->>'email', v_e->>'pw', v_e->>'cat');
+    insert into seed_users values ('isveren', v_num, v_uid, v_e->>'email', v_pw, v_e->>'cat');
 
     insert into public.businesses (owner_id, name, business_type, category, location, description, created_at)
     values (v_uid, v_e->>'name', v_btypes[v_num], v_e->>'cat', v_e->>'loc', v_e->>'bio', v_created)
@@ -313,8 +325,9 @@ begin
   for v_w in select value from jsonb_array_elements(v_wks) loop
     v_num := (v_w->>'n')::int;
     v_created := (v_base - (v_w->>'days')::int) + time '12:00';
-    v_uid := pg_temp.seed_auth_user(v_w->>'email', v_w->>'pw', v_w->>'name', v_w->>'phone', 'worker', v_created);
-    insert into seed_users values ('isci', v_num, v_uid, v_w->>'email', v_w->>'pw', v_w->>'sector');
+    v_pw := pg_temp.random_password();
+    v_uid := pg_temp.seed_auth_user(v_w->>'email', v_pw, v_w->>'name', v_w->>'phone', 'worker', v_created);
+    insert into seed_users values ('isci', v_num, v_uid, v_w->>'email', v_pw, v_w->>'sector');
 
     -- Geçmişi düz listeye çevir (1 = en yeni)
     v_e_arr := '{}'; v_t_arr := '{}'; v_r_arr := '{}'; v_s_arr := '{}'; v_n_arr := '{}';
@@ -534,6 +547,25 @@ begin
     insert into public.messages (conversation_id, sender_id, body, read_at, created_at)
     values (v_conv, v_uid, v_rec.wrk_msg, case when v_rec.emp_unread then null else now() - interval '30 minutes' end, now() - interval '2 hours');
   end loop;
+
+  -- 0015 varsa: ilanlara gerçek zaman damgası (iş günü = created_at + 6 gün, saat etiketi İstanbul saatiyle)
+  -- ve onaylı kişi sayısına göre kontenjan. 0015 yoksa bu adım atlanır.
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'jobs' and column_name = 'starts_at') then
+    execute $q$
+      update public.jobs j
+      set starts_at = t.s,
+          ends_at = case when t.e <= t.s then t.e + interval '1 day' else t.e end,
+          capacity = greatest(j.capacity, (select count(*)::int from public.applications a where a.job_id = j.id and a.status = 'approved'), 2)
+      from (
+        select jj.id,
+          ((jj.created_at at time zone 'Europe/Istanbul')::date + 6 + split_part(jj.hours, ' - ', 1)::time) at time zone 'Europe/Istanbul' as s,
+          ((jj.created_at at time zone 'Europe/Istanbul')::date + 6 + split_part(jj.hours, ' - ', 2)::time) at time zone 'Europe/Istanbul' as e
+        from public.jobs jj
+        where jj.owner_id in (select su_id from seed_users) and jj.hours ~ '^\d{2}:\d{2} - \d{2}:\d{2}$'
+      ) t
+      where t.id = j.id
+    $q$;
+  end if;
 
   raise notice 'Test verisi oluşturuldu: % hesap, % ilan, % başvuru, % iş kaydı, % değerlendirme',
     (select count(*) from seed_users),

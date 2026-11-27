@@ -9,7 +9,8 @@ Next.js ile yazılmış iş bulma uygulaması prototipi. Kimlik doğrulama, prof
    Uygulama örnek veri içermez; ilanlar işveren hesaplarından gelir. Eski kurulumlarda kalan sahipsiz örnek
    ilanları temizlemek için `supabase/manual/cleanup_sample_jobs.sql` dosyasına bakın (otomatik çalışmaz).
    Uçtan uca test için 10 işçi + 10 işveren hesabı: `supabase/manual/seed_test_20_accounts.sql`
-   (yalnızca test projesinde; geri almak için `cleanup_test_accounts.sql`).
+   (**yalnızca ayrı bir test/staging projesinde**; şifreler çalışma anında üretilir, repoda tutulmaz).
+   Kurallar ve diğer elle çalıştırılan betikler: [`supabase/manual/README.md`](supabase/manual/README.md).
 3. **Authentication > URL Configuration** bölümünde Site URL ve Redirect URLs alanlarına uygulamanın adreslerini ekleyin
    (ör. `http://localhost:3000` ve canlı adres).
 4. `.env.example` dosyasını `.env.local` adıyla kopyalayıp proje URL'sini ve publishable anahtarı yazın.
@@ -55,8 +56,10 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [x] İşçinin gelen davetleri görüp yanıtlayacağı "Gelen Teklifler" sekmesi; kabul edince otomatik başvuru (`0009`)
 - [x] Anlaşma sonrası süreç: giriş koduyla işe geliş doğrulaması, teslim/onay/sorun bildirimi, kayıtlı kartla transfer (`0011`, simülasyon)
 - [ ] Gerçek ödeme sağlayıcısı entegrasyonu (iyzico/Stripe tokenizasyonu ve tahsilat; şu an transfer uygulama içi bakiyeye yazılır)
-- [ ] İlan düzenleme formu (RLS hazır)
-- [ ] Bildirim ve başvurular için Realtime (şu an ekran değişiminde yenilenir)
+- [x] Veri bütünlüğü: iş geçmişi olan ilan silinemez, giriş kodunda deneme sınırı/kilit, başvuru durum geçişleri kilitli (`0013`)
+- [x] İşveren bildirim zili, bekleyen başvuruyu geri çekme, gerçek puanlardan liderlik tablosu, kalıcı IBAN ve çekim kaydı (`0014`)
+- [x] İlan düzenleme, kontenjan (dolunca otomatik kapanma), gerçek tarih/saat alanları, il/ilçe koordinatıyla mesafe, kalıcı arama geçmişi, bildirim Realtime'ı (`0015`)
+- [x] Bildirim Realtime'ı; başvuru/iş takibi bildirim olayıyla anında yenilenir (`0015`)
 - [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
 - [x] İşveren başına tek işletme profili (açıklama, logo, kapak, galeri); ilanlar otomatik olarak bu işletmeye bağlanır (`0012`, `businesses`)
 - [x] İşçi ↔ işveren karşılıklı kalıcı puan ve yorumlar; profillerde ve ilan detayında tüm değerlendirmeler (`0012`, `reviews`)

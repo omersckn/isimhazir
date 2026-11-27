@@ -45,7 +45,21 @@ export type JobRow = {
   is_active: boolean;
   // 0012 öncesi veritabanlarında bulunmayabilir.
   business_id?: number | null;
+  // 0015 öncesi veritabanlarında bulunmayabilir.
+  starts_at?: string | null;
+  ends_at?: string | null;
+  capacity?: number;
+  latitude?: number | null;
+  longitude?: number | null;
   created_at: string;
+};
+
+export type SearchHistoryRow = {
+  id: number;
+  user_id: string;
+  query: string;
+  query_key: string;
+  searched_at: string;
 };
 
 export type BusinessRow = {
@@ -60,6 +74,9 @@ export type BusinessRow = {
   logo_url: string | null;
   cover_url: string | null;
   gallery_urls: string[];
+  // 0015 öncesi veritabanlarında bulunmayabilir.
+  latitude?: number | null;
+  longitude?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -212,6 +229,44 @@ export type ConversationSummaryRow = {
   updated_at: string;
 };
 
+export type PayoutAccountRow = {
+  id: number;
+  user_id: string;
+  iban: string;
+  holder_name: string;
+  bank_name: string;
+  created_at: string;
+};
+
+export type WithdrawalRow = {
+  id: number;
+  user_id: string;
+  amount: number;
+  iban_last4: string;
+  bank_name: string;
+  ref: string;
+  created_at: string;
+};
+
+export type TopWorkerRow = {
+  id: string;
+  name: string;
+  avatar: string | null;
+  headline: string;
+  showcased_badge_ids: number[];
+  avg_rating: number;
+  review_count: number;
+  completed_jobs: number;
+};
+
+export type CheckInResult = {
+  ok: boolean;
+  verified: boolean;
+  error?: string;
+  remaining?: number;
+  locked_until?: string;
+};
+
 export type PayoutStatus = "locked_until_verified" | "ready_to_pay" | "paid" | "disputed";
 export type CardBrand = "Visa" | "Mastercard" | "Troy" | "Amex" | "Kart";
 
@@ -270,9 +325,26 @@ export type Database = {
         Row: JobRow;
         Insert: Omit<
           JobRow,
-          "id" | "created_at" | "rating" | "reviews" | "distance_km" | "description" | "owner_id" | "cover_image_url" | "gallery_urls" | "is_active"
+          | "id"
+          | "created_at"
+          | "rating"
+          | "reviews"
+          | "distance_km"
+          | "description"
+          | "owner_id"
+          | "cover_image_url"
+          | "gallery_urls"
+          | "is_active"
+          | "business_id"
+          | "starts_at"
+          | "ends_at"
+          | "capacity"
+          | "latitude"
+          | "longitude"
         > &
-          Partial<Pick<JobRow, "rating" | "reviews" | "distance_km" | "description" | "cover_image_url" | "gallery_urls" | "is_active">>;
+          Partial<
+            Pick<JobRow, "rating" | "reviews" | "distance_km" | "description" | "cover_image_url" | "gallery_urls" | "is_active" | "starts_at" | "ends_at" | "capacity">
+          >;
         Update: Partial<Omit<JobRow, "id" | "created_at" | "owner_id">>;
         Relationships: [];
       };
@@ -327,13 +399,36 @@ export type Database = {
         Row: BusinessRow;
         // owner_id veritabanında auth.uid() ile dolar.
         Insert: Pick<BusinessRow, "name" | "category" | "location"> &
-          Partial<Pick<BusinessRow, "business_type" | "address" | "description" | "logo_url" | "cover_url" | "gallery_urls">>;
-        Update: Partial<Pick<BusinessRow, "name" | "business_type" | "category" | "location" | "address" | "description" | "logo_url" | "cover_url" | "gallery_urls">>;
+          Partial<Pick<BusinessRow, "business_type" | "address" | "description" | "logo_url" | "cover_url" | "gallery_urls" | "latitude" | "longitude">>;
+        Update: Partial<
+          Pick<BusinessRow, "name" | "business_type" | "category" | "location" | "address" | "description" | "logo_url" | "cover_url" | "gallery_urls" | "latitude" | "longitude">
+        >;
         Relationships: [];
       };
       reviews: {
         Row: ReviewRow;
         // Yazma yalnızca submit_review fonksiyonuyla.
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      search_history: {
+        Row: SearchHistoryRow;
+        // Yazma yalnızca record_search ile.
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      payout_accounts: {
+        Row: PayoutAccountRow;
+        // user_id veritabanında auth.uid() ile dolar.
+        Insert: Pick<PayoutAccountRow, "iban" | "holder_name"> & Partial<Pick<PayoutAccountRow, "bank_name">>;
+        Update: never;
+        Relationships: [];
+      };
+      withdrawals: {
+        Row: WithdrawalRow;
+        // Yazma yalnızca withdraw_balance ile.
         Insert: never;
         Update: never;
         Relationships: [];
@@ -362,13 +457,18 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
-      withdraw_balance: { Args: Record<string, never>; Returns: undefined };
+      // 0014: kayıtlı IBAN gerekir, çekim kaydı oluşturur ve referans döner.
+      withdraw_balance: { Args: { p_account_id?: number | null }; Returns: string };
+      withdraw_application: { Args: { p_application_id: number }; Returns: undefined };
+      record_search: { Args: { p_query: string }; Returns: undefined };
+      list_top_workers: { Args: { p_limit?: number; p_min_reviews?: number }; Returns: TopWorkerRow[] };
       list_workers: { Args: Record<string, never>; Returns: PublicWorkerRow[] };
       list_incoming_applications: { Args: Record<string, never>; Returns: IncomingApplicationRow[] };
       is_employer_account: { Args: Record<string, never>; Returns: boolean };
       accept_job_invitation: { Args: { p_invitation_id: number }; Returns: number };
       list_my_assignments: { Args: Record<string, never>; Returns: AssignmentSummaryRow[] };
-      worker_check_in: { Args: { p_assignment_id: number; p_code?: string | null }; Returns: undefined };
+      // 0013: yanlış kod hata fırlatmadan sonuç olarak döner (deneme sayacı kalıcı olsun diye).
+      worker_check_in: { Args: { p_assignment_id: number; p_code?: string | null }; Returns: CheckInResult };
       employer_confirm_check_in: { Args: { p_assignment_id: number }; Returns: undefined };
       worker_complete_work: { Args: { p_assignment_id: number }; Returns: undefined };
       employer_approve_work: { Args: { p_assignment_id: number }; Returns: undefined };

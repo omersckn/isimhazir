@@ -1,5 +1,11 @@
+import type React from "react";
 import { useState } from "react";
 import {
+  CalendarClock,
+  CircleDashed,
+  Loader2,
+  LocateFixed,
+  TrendingUp,
   Search,
   Bell,
   Clock,
@@ -14,16 +20,34 @@ import {
 } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 import { parsePay } from "@/lib/utils";
+import { isJobExpired } from "@/lib/services/jobs";
+import { jobDistance } from "@/lib/geo";
+import type { GeoPoint } from "@/lib/geo";
+import type { Job, SearchEntry } from "@/types";
+
+// Ana ekranda kullanıcının konumuna göre hesaplanan mesafeyle ilan (bilinmiyorsa -1).
+type FeedJob = Job & { distanceKm: number; distanceComputed: boolean };
 import { CATEGORIES } from "@/data/categories";
-import { TOP_WORKERS } from "@/data/leaderboard";
+import { formatRating } from "@/lib/services/reviews";
+import { shortName } from "@/lib/services/leaderboard";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { FilterModal } from "@/components/worker/FilterModal";
 import { JobCard } from "@/components/worker/JobCard";
 import { JobListSkeleton } from "@/components/worker/JobCardSkeleton";
-import { LeaderboardModal } from "@/components/worker/LeaderboardModal";
+import { LeaderboardModal, useTopWorkers } from "@/components/worker/LeaderboardModal";
 import { MapView } from "@/components/worker/MapView";
 import { RadarView } from "@/components/worker/RadarView";
+
+type QuickFilter = "near" | "highPay" | "thisWeek" | "notApplied";
+const NEAR_KM = 10;
+const HIGH_PAY = 1200;
+const QUICK_FILTERS: { key: QuickFilter; label: string; icon: React.ElementType }[] = [
+  { key: "near", label: `Yakınımdaki (≤${NEAR_KM} km)`, icon: LocateFixed },
+  { key: "highPay", label: "Yüksek Ücret (1.200 ₺+)", icon: TrendingUp },
+  { key: "thisWeek", label: "Bu Hafta", icon: CalendarClock },
+  { key: "notApplied", label: "Başvurmadıklarım", icon: CircleDashed },
+];
 
 export function WorkerHomeScreen({
   user,
@@ -38,17 +62,39 @@ export function WorkerHomeScreen({
   onQuickApply,
   searchHistory,
   onAddSearchHistory,
+  onRemoveSearch,
+  onClearSearches,
   onOpenModerator,
+  // 0015: mesafe için referans nokta (cihaz konumu veya profil konumu) ve başvurulan ilanlar.
+  userPoint = null,
+  usingDeviceLocation = false,
+  locating = false,
+  onRequestLocation,
+  appliedJobIds = new Set<number>(),
 }: any) {
   const [activeCategory, setActiveCategory] = useState("all");
   const [viewMode, setViewMode] = useState("list");
   const [showFilters, setShowFilters] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  // Gerçek puanlardan liderlik (0014); yeterli değerlendirme yoksa şerit gösterilmez.
+  const { workers: topWorkers, loading: topLoading } = useTopWorkers(10);
   const [minPay, setMinPay] = useState(0);
   const [workTypes, setWorkTypes] = useState<string[]>([]);
   const [maxDistance, setMaxDistance] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+  // Tek dokunuşla uygulanan hızlı filtreler.
+  const [quick, setQuick] = useState<Set<QuickFilter>>(new Set());
+  const toggleQuick = (key: QuickFilter) => {
+    if (key === "near" && !quick.has("near") && !usingDeviceLocation) onRequestLocation?.();
+    setQuick((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const point = userPoint as GeoPoint | null;
 
   const isAdmin = user.role === "admin";
 
@@ -62,11 +108,27 @@ export function WorkerHomeScreen({
   };
   const filtersActive = minPay > 0 || workTypes.length > 0 || maxDistance !== null;
 
-  const filteredJobs = jobs.filter((j: any) => {
+  // Gerçek mesafe (0015): kullanıcı noktasından ilana; bilinmiyorsa -1. Çalışma tarihi geçmiş ilanlar gösterilmez.
+  // Ekran açıldığı an referans alınır (render sırasında Date.now çağrılmaz).
+  const [now] = useState(() => Date.now());
+  const weekAhead = now + 7 * 24 * 3600_000;
+  const visibleJobs: FeedJob[] = (jobs as Job[])
+    .filter((j) => !isJobExpired(j, now))
+    .map((j) => {
+      const d = jobDistance(point, j);
+      return { ...j, distanceKm: d ?? -1, distanceComputed: d !== null };
+    });
+
+  const filteredJobs = visibleJobs.filter((j) => {
     if (activeCategory !== "all" && j.category !== activeCategory) return false;
     if (parsePay(j.pay) < minPay) return false;
     if (workTypes.length > 0 && !workTypes.includes(j.workType)) return false;
-    if (maxDistance !== null && j.distanceKm > maxDistance) return false;
+    // Mesafesi bilinmeyen ilan, mesafe filtresi açıkken listelenmez.
+    if (maxDistance !== null && (j.distanceKm < 0 || j.distanceKm > maxDistance)) return false;
+    if (quick.has("near") && (j.distanceKm < 0 || j.distanceKm > NEAR_KM)) return false;
+    if (quick.has("highPay") && parsePay(j.pay) < HIGH_PAY) return false;
+    if (quick.has("thisWeek") && !(j.startsAt && Date.parse(j.startsAt) <= weekAhead)) return false;
+    if (quick.has("notApplied") && appliedJobIds.has(j.id)) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLocaleLowerCase("tr-TR");
       const haystack = `${j.title} ${j.company} ${j.category} ${j.location}`.toLocaleLowerCase("tr-TR");
@@ -74,7 +136,17 @@ export function WorkerHomeScreen({
     }
     return true;
   });
-  const headingText = activeCategory === "all" ? "Yakınımdaki İşler" : `${activeCategory} İlanları`;
+  // Yakınımdaki seçiliyse en yakın önce.
+  if (quick.has("near")) filteredJobs.sort((a, b) => a.distanceKm - b.distanceKm);
+  const headingText = quick.has("near")
+    ? "Yakınımdaki İşler"
+    : activeCategory === "all"
+      ? "Tüm İlanlar"
+      : `${activeCategory} İlanları`;
+  const recent = (searchHistory as SearchEntry[]) ?? [];
+  const commitSearch = (q: string) => {
+    if (q.trim()) onAddSearchHistory(q.trim());
+  };
   const firstName = (user.name || "").split(" ")[0];
 
   return (
@@ -131,8 +203,16 @@ export function WorkerHomeScreen({
             onFocus={() => setSearchFocused(true)}
             onBlur={() => {
               setSearchFocused(false);
-              if (searchQuery.trim()) onAddSearchHistory(searchQuery.trim());
+              commitSearch(searchQuery);
             }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                commitSearch(searchQuery);
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+            enterKeyHint="search"
+            aria-label="İlan ara"
             placeholder="İş, şirket veya şehir ara..."
             className="flex-1 outline-none bg-transparent min-w-0"
             style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary, border: "none" }}
@@ -153,19 +233,79 @@ export function WorkerHomeScreen({
         </button>
       </div>
 
-      {searchFocused && !searchQuery && searchHistory.length > 0 && (
-        <div className="px-6 mt-2 flex flex-wrap gap-2">
-          {searchHistory.map((h: string) => (
-            <button
-              key={h}
-              onMouseDown={() => setSearchQuery(h)}
-              className="px-3 py-1.5 rounded-full flex items-center gap-1 cursor-pointer border"
-              style={{ background: COLORS.white, borderColor: COLORS.border }}
-            >
-              <Clock size={11} color={COLORS.textLight} />
-              <span style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>{h}</span>
+      {/* Son Aramalar (Instagram tarzı): tek dokunuşla aramaya dön, tekil sil, hepsini sil. */}
+      {searchFocused && !searchQuery && recent.length > 0 && (
+        <div
+          className="mx-6 mt-2 rounded-2xl border overflow-hidden"
+          style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 4px 12px rgba(0,0,0,0.06)" }}
+          // Panel içindeki dokunuşlar arama kutusunun odağını kaybettirmesin.
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <div className="flex items-center justify-between px-3.5 pt-2.5 pb-1.5">
+            <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>Son Aramalar</span>
+            <button onClick={() => onClearSearches?.()} className="cursor-pointer" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.primary }}>
+              Son aramaları sil
             </button>
-          ))}
+          </div>
+          <ul className="max-h-56 overflow-y-auto">
+            {recent.map((entry) => (
+              <li key={`${entry.id}:${entry.query}`} className="flex items-center gap-2.5 px-3.5 py-2" style={{ borderTop: `1px solid ${COLORS.border}` }}>
+                <Clock size={14} color={COLORS.textLight} className="flex-shrink-0" />
+                <button
+                  onClick={() => {
+                    setSearchQuery(entry.query);
+                    onAddSearchHistory(entry.query);
+                  }}
+                  className="flex-1 min-w-0 text-left truncate cursor-pointer"
+                  style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary }}
+                >
+                  {entry.query}
+                </button>
+                <button
+                  onClick={() => onRemoveSearch?.(entry)}
+                  aria-label={`"${entry.query}" aramasını sil`}
+                  className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer"
+                  style={{ background: COLORS.bg }}
+                >
+                  <X size={12} color={COLORS.muted} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Hızlı filtreler */}
+      <div className="mt-2.5 overflow-x-auto no-scrollbar">
+        <div className="flex gap-1.5" style={{ width: "max-content", paddingLeft: 24, paddingRight: 24 }}>
+          {QUICK_FILTERS.map((f) => {
+            const active = quick.has(f.key);
+            const Icon = f.icon;
+            return (
+              <button
+                key={f.key}
+                onClick={() => toggleQuick(f.key)}
+                aria-pressed={active}
+                className="px-3 py-1.5 rounded-full flex items-center gap-1.5 cursor-pointer border"
+                style={{
+                  background: active ? COLORS.primary : COLORS.white,
+                  borderColor: active ? COLORS.primary : COLORS.border,
+                  color: active ? "#FFFFFF" : COLORS.secondary,
+                  fontFamily: "Poppins",
+                  fontWeight: 600,
+                  fontSize: 11,
+                }}
+              >
+                {f.key === "near" && locating ? <Loader2 size={12} className="motion-safe:animate-spin" /> : <Icon size={12} />}
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {quick.has("near") && !point && !locating && (
+        <div className="px-6 mt-1.5" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted, lineHeight: 1.5 }}>
+          Mesafe için konum gerekli: konum iznini ver ya da profilinde konumunu (ör. Kadıköy, İstanbul) yaz.
         </div>
       )}
 
@@ -194,7 +334,8 @@ export function WorkerHomeScreen({
         </div>
       </div>
 
-      {/* HAFTANIN YILDIZLARI — İnce Modern Hap Bar */}
+      {/* EN YÜKSEK PUANLI ÇALIŞANLAR — İnce Modern Hap Bar (yalnızca gerçek veri varsa) */}
+      {topWorkers.length > 0 && (
       <div className="px-6 mt-3">
         <button
           onClick={() => setShowLeaderboard(true)}
@@ -213,10 +354,11 @@ export function WorkerHomeScreen({
               <Trophy size={13} color={COLORS.accent} />
             </div>
             <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.secondary, flexShrink: 0 }}>
-              Haftanın Yıldızları
+              En İyi Çalışanlar
             </span>
             <span className="truncate" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>
-              • 👑 {TOP_WORKERS[0].shortName} ({TOP_WORKERS[0].rating}) · 🥈 {TOP_WORKERS[1].shortName}
+              • 👑 {shortName(topWorkers[0].name)} ({formatRating(topWorkers[0].avgRating)})
+              {topWorkers[1] ? ` · 🥈 ${shortName(topWorkers[1].name)}` : ""}
             </span>
           </div>
           <div className="flex items-center gap-0.5 flex-shrink-0 ml-2" style={{ color: COLORS.primary }}>
@@ -225,6 +367,7 @@ export function WorkerHomeScreen({
           </div>
         </button>
       </div>
+      )}
 
       <div className="px-6 mt-3.5 flex items-center justify-between">
         <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>{headingText}</div>
@@ -278,6 +421,7 @@ export function WorkerHomeScreen({
             <JobCard
               key={job.id}
               job={job}
+              applied={appliedJobIds.has(job.id)}
               isFavorite={!!favorites[job.id]}
               onToggleFavorite={onToggleFavorite}
               onOpen={() => onOpenJob(job)}
@@ -306,7 +450,7 @@ export function WorkerHomeScreen({
         />
       )}
 
-      {showLeaderboard && <LeaderboardModal onClose={() => setShowLeaderboard(false)} />}
+      {showLeaderboard && <LeaderboardModal workers={topWorkers} loading={topLoading} onClose={() => setShowLeaderboard(false)} />}
     </div>
   );
 }

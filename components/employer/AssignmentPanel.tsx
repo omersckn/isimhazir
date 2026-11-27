@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AlertTriangle, BadgeCheck, CheckCircle2, CreditCard, Hourglass, KeyRound, Loader2, Lock, Star, ThumbsUp, UserCheck } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, CreditCard, Hourglass, KeyRound, Loader2, Lock, ReceiptText, Star, ThumbsUp, UserCheck } from "lucide-react";
+import { ReceiptSheet } from "@/components/ui/ReceiptSheet";
 import type { JobAssignment, JobRating } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { formatAmount } from "@/lib/services/assignments";
@@ -44,6 +45,7 @@ export function AssignmentPanel({
   onOpenPayout: () => void;
 }) {
   const [reporting, setReporting] = useState(false);
+  const [showReceipt, setShowReceipt] = useState(false);
   const [note, setNote] = useState("");
   const paid = a.payoutStatus === "paid";
   const lockReason = payoutLockReason(a);
@@ -137,6 +139,13 @@ export function AssignmentPanel({
           )}
         </div>
       )}
+
+      {(a.workApprovedAt || paid) && (
+        <button onClick={() => setShowReceipt(true)} className="self-start flex items-center gap-1.5 cursor-pointer" style={font(600, 11, COLORS.primary)}>
+          <ReceiptText size={13} /> İş Özeti / Dekont
+        </button>
+      )}
+      {showReceipt && <ReceiptSheet assignment={a} onClose={() => setShowReceipt(false)} />}
 
       {/* Değerlendirme */}
       {onRate && canReview(a) && (

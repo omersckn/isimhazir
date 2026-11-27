@@ -1,5 +1,6 @@
+import type React from "react";
 import { useEffect, useState } from "react";
-import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, X } from "lucide-react";
+import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, X, CheckCircle2, Lock, EyeOff } from "lucide-react";
 import type { Business } from "@/types";
 import { getBusinessByOwner } from "@/lib/services/businesses";
 import { formatRating, summarizeReviews } from "@/lib/services/reviews";
@@ -11,7 +12,16 @@ import { AVG_MARKET_PAY } from "@/data/jobs";
 import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
 import { StatusBar } from "@/components/ui/StatusBar";
 
-export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
+export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = false, isOwnJob = false }: any) {
+  // Başvur butonu durumu: kendi ilanı / zaten başvurulmuş / yayında değil → kilitli ve etiketli.
+  const isActive = job.isActive !== false;
+  const applyState: { label: string; icon: React.ReactNode | null; disabled: boolean } = isOwnJob
+    ? { label: "Kendi İlanın", icon: <Lock size={15} />, disabled: true }
+    : applied
+      ? { label: "Başvuruldu", icon: <CheckCircle2 size={16} />, disabled: true }
+      : !isActive
+        ? { label: "Yayında Değil", icon: <EyeOff size={15} />, disabled: true }
+        : { label: "Başvur", icon: null, disabled: false };
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   // İlanın bağlı olduğu işletme ve işverenin çalışanlardan aldığı değerlendirmeler (0012).
   const ownerId: string | null = job.ownerId ?? null;
@@ -182,6 +192,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
       </div>
 
       <div className="absolute bottom-0 left-0 right-0 px-6 py-4 border-t flex gap-3" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}>
+        {!isOwnJob && (
         <button
           onClick={onMessage}
           className="flex-1 py-3.5 rounded-xl border-2 cursor-pointer"
@@ -189,12 +200,23 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
         >
           İşverene Mesaj Gönder
         </button>
+        )}
         <button
-          onClick={onApply}
-          className="flex-1 py-3.5 rounded-xl cursor-pointer"
-          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15 }}
+          onClick={applyState.disabled ? undefined : onApply}
+          disabled={applyState.disabled}
+          aria-disabled={applyState.disabled}
+          className="flex-1 py-3.5 rounded-xl cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+          style={{
+            background: applyState.disabled ? (applied ? "rgba(16,185,129,0.15)" : COLORS.bg) : COLORS.primary,
+            color: applyState.disabled ? (applied ? COLORS.success : COLORS.muted) : "#FFFFFF",
+            border: applyState.disabled && !applied ? `1px solid ${COLORS.border}` : "none",
+            fontFamily: "Poppins",
+            fontWeight: 600,
+            fontSize: applyState.disabled ? 14 : 15,
+          }}
         >
-          Başvur
+          {applyState.icon}
+          {applyState.label}
         </button>
       </div>
 

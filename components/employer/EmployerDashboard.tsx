@@ -1,7 +1,8 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Briefcase, Building2, CheckCircle2, CreditCard, Inbox, LogOut, MessageCircle, RefreshCw, Repeat, Send, Star, Trash2, Users, X } from "lucide-react";
+import { AlertTriangle, Bell, Briefcase, Building2, CheckCircle2, CreditCard, Inbox, LogOut, MessageCircle, RefreshCw, Repeat, Send, Star, Trash2, Users, X } from "lucide-react";
 import type {
+  AppNotification,
   ApplicationDecision,
   Business,
   BusinessInput,
@@ -9,6 +10,7 @@ import type {
   IncomingApplication,
   Job,
   JobAssignment,
+  JobPatch,
   JobRating,
   NewJob,
   PublicWorker,
@@ -16,13 +18,14 @@ import type {
   UserProfile,
 } from "@/types";
 import { COLORS } from "@/lib/theme";
-import { createJob, deleteJob, listMyPostedJobs, removeJobImages, setJobActive } from "@/lib/services/jobs";
+import { createJob, deleteJob, jobErrorMessage, listMyPostedJobs, removeJobImages, setJobActive, updateJob } from "@/lib/services/jobs";
 import { listIncomingApplications, updateApplicationStatus } from "@/lib/services/applications";
 import { AlreadyInvitedError, invitationErrorMessage, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
 import { businessErrorMessage, businessImageUrls, getBusinessByOwner, saveMyBusiness } from "@/lib/services/businesses";
 import { listMyGivenReviews, reviewErrorMessage, submitReview } from "@/lib/services/reviews";
+import { listMyNotifications, markNotificationsRead, subscribeToNotifications } from "@/lib/services/notifications";
 import {
   assignmentErrorMessage,
   employerApproveWork,
@@ -38,6 +41,7 @@ import { StatusBar } from "@/components/ui/StatusBar";
 import { ApplicationsTab } from "@/components/employer/ApplicationsTab";
 import { BusinessFormSheet } from "@/components/employer/BusinessFormSheet";
 import { EmployerProfileTab } from "@/components/employer/EmployerProfileTab";
+import { EmployerNotificationsSheet } from "@/components/employer/EmployerNotificationsSheet";
 import { RatingModal } from "@/components/worker/RatingModal";
 import { JobFormSheet } from "@/components/employer/JobFormSheet";
 import { MessagesTab } from "@/components/employer/MessagesTab";
@@ -165,6 +169,14 @@ export function EmployerDashboard({
   const [givenReviews, setGivenReviews] = useState<Record<number, JobRating>>({});
   const [rateTarget, setRateTarget] = useState<JobAssignment | null>(null);
   const [reviewsReloadKey, setReviewsReloadKey] = useState(0);
+  // Bildirimler: işe geliş, teslim, başvuru, değerlendirme ve duyurular (notifications tablosu).
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationsError, setNotificationsError] = useState<string | null>(null);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const notificationsVersion = useRef(0);
+  // Düzenlenen ilan (0015).
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
   const assignmentsVersion = useRef(0);
   const conversationsVersion = useRef(0);
   const openingChat = useRef(false);
@@ -228,6 +240,46 @@ export function EmployerDashboard({
       cancelled = true;
     };
   }, [user.id]);
+
+  const refreshNotifications = () => {
+    const version = ++notificationsVersion.current;
+    listMyNotifications(user.id)
+      .then((next) => {
+        if (notificationsVersion.current !== version) return;
+        setNotifications(next);
+        setNotificationsError(null);
+      })
+      .catch(() => {
+        if (notificationsVersion.current === version) setNotificationsError("Bildirimler yüklenemedi. Bağlantını kontrol et.");
+      })
+      .finally(() => {
+        if (notificationsVersion.current === version) setNotificationsLoading(false);
+      });
+  };
+
+
+  // Arayüzü hemen güncelle; kayıt başarısızsa okunmamış hâle geri al.
+  const markNotificationsAsRead = async (ids: number[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+    notificationsVersion.current += 1;
+    setNotifications((prev) => prev.map((n) => (idSet.has(n.id) ? { ...n, unread: false } : n)));
+    try {
+      await markNotificationsRead(user.id, ids);
+    } catch {
+      setNotifications((prev) => prev.map((n) => (idSet.has(n.id) ? { ...n, unread: true } : n)));
+      showToast("Bildirimler güncellenemedi", errorIcon);
+    }
+  };
+
+  // Bildirime dokununca ilgili sekme açılır.
+  const openNotification = (n: AppNotification) => {
+    if (n.unread) markNotificationsAsRead([n.id]);
+    setShowNotifications(false);
+    if (n.type === "review") changeTab("profile");
+    else if (n.type === "work" || n.type === "applications") changeTab("applications");
+    else if (n.type === "chat") changeTab("messages");
+  };
 
   // Mesajlar ayrı yüklenir: 0007 çalıştırılmamışsa yalnızca Mesajlar sekmesi etkilenir.
   const refreshConversations = () => {
@@ -322,6 +374,51 @@ export function EmployerDashboard({
     };
   }, [user.id]);
 
+  // Açılışta yüklenir; yeni bildirim Realtime ile anında gelir (0015). Realtime kapalıysa 60 sn'lik yedek yenileme.
+  // Başvuru/iş kaydı değişiklikleri bildirim ürettiği için aynı olayla başvuru ve iş takibi listeleri de yenilenir.
+  useEffect(() => {
+    let active = true;
+    refreshNotifications();
+    const timer = setInterval(refreshNotifications, 60_000);
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = subscribeToNotifications(user.id, (n) => {
+        if (!active) return;
+        refreshNotifications();
+        if (n.type === "applications" || n.type === "work" || n.type === "review") {
+          listIncomingApplications()
+            .then((next) => {
+              if (active) setApplications(next);
+            })
+            .catch(() => {
+              // Eldeki veriyle devam edilir.
+            });
+          refreshAssignments();
+        }
+        // "Kontenjan Doldu": ilan otomatik kapandı, ilan listesi de yenilenir.
+        if (n.title.includes("Kontenjan")) {
+          listMyPostedJobs(user.id)
+            .then((next) => {
+              if (active) setJobs(next);
+            })
+            .catch(() => {
+              // Eldeki veriyle devam edilir.
+            });
+        }
+        if (n.type === "review") setReviewsReloadKey((k) => k + 1);
+      });
+    } catch {
+      // Realtime kullanılamıyorsa yedek yenileme yeterli.
+    }
+    return () => {
+      active = false;
+      notificationsVersion.current += 1;
+      clearInterval(timer);
+      unsubscribe();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user.id]);
+
   // Ortak akış: sunucu fonksiyonunu çağır, başarılıysa listeyi yenile. Doğrulama hataları olduğu gibi gösterilir.
   const runAssignmentAction = async (a: JobAssignment, action: () => Promise<unknown>, success: string, icon: React.ReactNode = okIcon) => {
     if (assignmentBusyIds.has(a.id)) return false;
@@ -408,6 +505,7 @@ export function EmployerDashboard({
     if (next === "workers") loadWorkers();
     if (next === "messages") refreshConversations();
     if (next === "profile") setReviewsReloadKey((k) => k + 1);
+    refreshNotifications();
     // Yeni başvurular ve iş durumları için sessiz yenileme.
     if (next === "applications") {
       listIncomingApplications()
@@ -441,18 +539,48 @@ export function EmployerDashboard({
       await setJobActive(job.id, active);
       onJobsChanged();
       showToast(active ? "İlan tekrar yayında" : "İlan yayından kaldırıldı", okIcon);
-    } catch {
+    } catch (err) {
       setJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, isActive: !active } : j)));
-      showToast("İlan güncellenemedi", errorIcon);
+      // 0015: kontenjanı dolu veya tarihi geçmiş ilan yayına alınamaz; sunucu mesajı gösterilir.
+      showToast(jobErrorMessage(err, "İlan güncellenemedi"), errorIcon);
     } finally {
       togglingIds.current.delete(job.id);
     }
   };
 
+  const handleUpdate = async (job: Job, patch: JobPatch): Promise<boolean> => {
+    try {
+      const updated = await updateJob(job.id, patch);
+      setJobs((prev) => prev.map((j) => (j.id === job.id ? updated : j)));
+      onJobsChanged();
+      showToast("İlan güncellendi", okIcon);
+      return true;
+    } catch (err) {
+      showToast(jobErrorMessage(err, "İlan güncellenemedi"), errorIcon);
+      return false;
+    }
+  };
+
+  // İş kaydı olan ilan silinmez (0013): iş/ödeme geçmişi korunur, ilan yalnızca yayından kaldırılır.
+  const closeInsteadOfDelete = async (job: Job) => {
+    if (job.isActive) await handleToggleActive(job, false);
+    showToast("Bu ilanda iş ve ödeme geçmişi olduğu için silinmedi; kayıtlar korunuyor", <AlertTriangle size={14} color="#FFFFFF" />);
+  };
+
   const handleDelete = async (job: Job) => {
+    if (historyJobIds.has(job.id)) {
+      await closeInsteadOfDelete(job);
+      return;
+    }
     try {
       await deleteJob(job.id);
-    } catch {
+    } catch (err) {
+      // Sunucu, ekranda henüz görünmeyen bir iş kaydı nedeniyle reddettiyse ilan kapatılır.
+      if ((err as { hint?: string } | null)?.hint === "job_has_assignments") {
+        refreshAssignments();
+        await closeInsteadOfDelete(job);
+        return;
+      }
       showToast("İlan silinemedi", errorIcon);
       return;
     }
@@ -477,11 +605,26 @@ export function EmployerDashboard({
       await updateApplicationStatus(app.id, decision);
       setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, status: decision } : a)));
       // Onayda iş kaydı veritabanı tetikleyicisiyle açılır (0011).
-      if (decision === "approved") refreshAssignments();
+      if (decision === "approved") {
+        refreshAssignments();
+        // Kontenjan dolduysa ilan otomatik kapanır (0015): ilan listesi de yenilenir.
+        listMyPostedJobs(user.id)
+          .then(setJobs)
+          .catch(() => {
+            // Eldeki veriyle devam edilir.
+          });
+      }
       showToast(decision === "approved" ? `${app.worker.name} onaylandı` : "Başvuru reddedildi", decision === "approved" ? okIcon : errorIcon);
       return true;
-    } catch {
-      showToast("Başvuru güncellenemedi", errorIcon);
+    } catch (err) {
+      // 0013: yalnızca bekleyen başvuru onaylanır/reddedilir; sunucu mesajı olduğu gibi gösterilir.
+      const e = err as { code?: string; message?: string } | null;
+      showToast(e?.code === "22023" && e.message ? e.message : "Başvuru güncellenemedi", errorIcon);
+      listIncomingApplications()
+        .then(setApplications)
+        .catch(() => {
+          // Eldeki veriyle devam edilir.
+        });
       return false;
     } finally {
       setBusyIds((prev) => {
@@ -510,8 +653,14 @@ export function EmployerDashboard({
     }
   };
 
+  // Onaylanmış başvurusu veya iş kaydı olan ilanlar (silinemez).
+  const historyJobIds = new Set<number>([
+    ...assignments.map((a) => a.jobId),
+    ...applications.filter((a) => a.status === "approved").map((a) => a.jobId),
+  ]);
   const pendingCount = applications.filter((a) => a.status !== "approved" && a.status !== "rejected").length;
   const unreadMessageCount = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadNotificationCount = notifications.filter((n) => n.unread).length;
   const activeJobs = jobs.filter((j) => j.isActive);
   const { title, subtitle } = TAB_TITLES[tab];
 
@@ -542,6 +691,26 @@ export function EmployerDashboard({
               <span style={font(600, 11, COLORS.primary)}>İşçi Modu</span>
             </button>
           )}
+          <button
+            onClick={() => {
+              refreshNotifications();
+              setShowNotifications(true);
+            }}
+            title="Bildirimler"
+            aria-label={unreadNotificationCount ? `Bildirimler, ${unreadNotificationCount} okunmamış` : "Bildirimler"}
+            className="relative w-9 h-9 rounded-full flex items-center justify-center cursor-pointer border"
+            style={{ background: COLORS.white, borderColor: COLORS.border }}
+          >
+            <Bell size={15} color={COLORS.secondary} />
+            {unreadNotificationCount > 0 && (
+              <span
+                className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center"
+                style={{ background: "#EF4444", color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}
+              >
+                {unreadNotificationCount > 9 ? "9+" : unreadNotificationCount}
+              </span>
+            )}
+          </button>
           <button
             onClick={onLogout}
             title="Çıkış Yap"
@@ -578,6 +747,15 @@ export function EmployerDashboard({
             onCreate={openJobForm}
             onToggleActive={handleToggleActive}
             onDelete={handleDelete}
+            onEdit={(job) => {
+              if (!business) {
+                showToast("Önce işletme profilini oluştur", <Building2 size={14} color="#FFFFFF" />);
+                setShowBusinessForm(true);
+                return;
+              }
+              setEditingJob(job);
+            }}
+            historyJobIds={historyJobIds}
             onOpenApplications={() => changeTab("applications")}
           />
         )}
@@ -652,6 +830,20 @@ export function EmployerDashboard({
         <JobFormSheet ownerId={user.id} business={business} onClose={() => setShowForm(false)} onSubmit={handleCreate} showToast={showToast} />
       )}
 
+      {editingJob && business && (
+        <JobFormSheet
+          key={editingJob.id}
+          ownerId={user.id}
+          business={business}
+          job={editingJob}
+          approvedCount={applications.filter((a) => a.jobId === editingJob.id && a.status === "approved").length}
+          scheduleLocked={assignments.some((a) => a.jobId === editingJob.id)}
+          onClose={() => setEditingJob(null)}
+          onUpdate={(patch) => handleUpdate(editingJob, patch)}
+          showToast={showToast}
+        />
+      )}
+
       {showBusinessForm && (
         <BusinessFormSheet
           ownerId={user.id}
@@ -661,6 +853,17 @@ export function EmployerDashboard({
           onClose={() => setShowBusinessForm(false)}
           onSave={handleSaveBusiness}
           showToast={showToast}
+        />
+      )}
+
+      {showNotifications && (
+        <EmployerNotificationsSheet
+          notifications={notifications}
+          loading={notificationsLoading}
+          error={notificationsError}
+          onOpen={openNotification}
+          onMarkAllRead={() => markNotificationsAsRead(notifications.filter((n) => n.unread).map((n) => n.id))}
+          onClose={() => setShowNotifications(false)}
         />
       )}
 

@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, CheckCheck, Send } from "lucide-react";
-import type { ChatMessage, Conversation } from "@/types";
+import { ArrowLeft, Briefcase, Calendar, Check, CheckCheck, ChevronDown, ChevronUp, Clock, MapPin, Send, Users } from "lucide-react";
+import type { ChatMessage, Conversation, Job } from "@/types";
 import { COLORS } from "@/lib/theme";
+import { getJob } from "@/lib/services/jobs";
 import { MAX_MESSAGE_LENGTH, listMessages, markConversationRead, sendMessage, subscribeToMessages } from "@/lib/services/messages";
 import { Avatar } from "@/components/ui/Avatar";
 import { StatusBar } from "@/components/ui/StatusBar";
 
 // Realtime kapalıysa yedek yenileme aralığı.
 const POLL_MS = 10000;
+
+// Sahada sık yazılan mesajlar; dokununca taslağa eklenir (gönderilmeden önce düzenlenebilir).
+const WORKER_REPLIES = [
+  "Merhaba, ilan hâlâ geçerli mi?",
+  "Adres ve başlangıç saatini paylaşabilir misiniz?",
+  "Yoldayım, 10 dakikaya oradayım.",
+  "Vardım, giriş kodunu alabilir miyim?",
+  "Teşekkürler, görüşmek üzere!",
+];
+const EMPLOYER_REPLIES = [
+  "Merhaba, başvurun için teşekkürler!",
+  "Başlangıçtan 15 dakika önce işyerinde olabilir misin?",
+  "Giriş kodunu sahada vereceğim.",
+  "Kıyafet: siyah pantolon ve kapalı ayakkabı.",
+  "İşini onayladım, emeğine sağlık!",
+];
 
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
 
@@ -39,6 +56,26 @@ export function ChatDetailScreen({
   });
 
   const conversationId = conversation.id;
+  const isWorker = userId === conversation.workerId;
+  // Sohbetin bağlı olduğu ilanın özeti (RLS: görünmüyorsa gösterilmez).
+  const [job, setJob] = useState<{ id: number; value: Job | null } | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(true);
+  const jobId = conversation.jobId;
+  useEffect(() => {
+    if (!jobId) return;
+    let cancelled = false;
+    getJob(jobId)
+      .then((value) => {
+        if (!cancelled) setJob({ id: jobId, value });
+      })
+      .catch(() => {
+        // Özet gösterilmez.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId]);
+  const linkedJob = job && job.id === jobId ? job.value : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -124,6 +161,46 @@ export function ChatDetailScreen({
         </div>
       </div>
 
+      {linkedJob && (
+        <div className="flex-shrink-0 px-4 pt-3">
+          <div className="rounded-2xl border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+            <button
+              onClick={() => setSummaryOpen((o) => !o)}
+              aria-expanded={summaryOpen}
+              className="w-full px-3 py-2.5 flex items-center gap-2 cursor-pointer text-left"
+            >
+              <Briefcase size={14} color={COLORS.primary} className="flex-shrink-0" />
+              <span className="flex-1 min-w-0 truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>
+                {linkedJob.title} · {linkedJob.company}
+              </span>
+              <span className="flex-shrink-0" style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 12, color: COLORS.primary }}>
+                {linkedJob.pay}
+              </span>
+              {summaryOpen ? <ChevronUp size={14} color={COLORS.textLight} /> : <ChevronDown size={14} color={COLORS.textLight} />}
+            </button>
+            {summaryOpen && (
+              <div className="px-3 pb-2.5 flex flex-wrap gap-x-3 gap-y-1" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>
+                <span className="flex items-center gap-1">
+                  <Calendar size={11} /> {linkedJob.date}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Clock size={11} /> {linkedJob.hours}
+                </span>
+                <span className="flex items-center gap-1">
+                  <MapPin size={11} /> {linkedJob.location}
+                </span>
+                {linkedJob.capacity > 1 && (
+                  <span className="flex items-center gap-1">
+                    <Users size={11} /> {linkedJob.capacity} kişi
+                  </span>
+                )}
+                {!linkedJob.isActive && <span style={{ color: "#B45309" }}>· Yayında değil</span>}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-2.5">
         {loading ? (
           <div className="flex flex-col gap-2.5" role="status" aria-busy="true">
@@ -174,6 +251,24 @@ export function ChatDetailScreen({
         )}
         <div ref={endRef} />
       </div>
+
+      {/* Hızlı yanıtlar: taslağa eklenir, gönderilmeden düzenlenebilir. */}
+      {!draft && (
+        <div className="flex-shrink-0 overflow-x-auto no-scrollbar border-t" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+          <div className="flex gap-1.5 px-3 pt-2.5" style={{ width: "max-content" }}>
+            {(isWorker ? WORKER_REPLIES : EMPLOYER_REPLIES).map((text) => (
+              <button
+                key={text}
+                onClick={() => setDraft(text)}
+                className="px-3 py-1.5 rounded-full border cursor-pointer whitespace-nowrap"
+                style={{ background: COLORS.bg, borderColor: COLORS.border, fontFamily: "Poppins", fontSize: 11, color: COLORS.secondary }}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex-shrink-0 px-3 py-3 flex items-center gap-2 border-t" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}>
         <input

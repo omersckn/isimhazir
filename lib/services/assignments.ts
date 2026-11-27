@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
-import type { AssignmentSummaryRow, PaymentCardRow } from "@/types/database";
+import type { AssignmentSummaryRow, CheckInResult, PaymentCardRow } from "@/types/database";
 import type { CardBrand, JobAssignment, PaymentCard } from "@/types";
 
 // ---------------------------------------------------------------------------
@@ -46,10 +46,15 @@ export async function listMyAssignments(): Promise<JobAssignment[]> {
 }
 
 // İşçi: "İşe Geldim". Kod girilirse geliş anında doğrulanır; boşsa işveren onayı beklenir.
+// 0013: yanlış kod/kilit durumu sonuç nesnesiyle döner (5 yanlışta 15 dk kilit, 10 yanlışta kodla giriş kapanır);
+// burada hata olarak fırlatılır ki arayüz sunucunun mesajını göstersin.
 export async function workerCheckIn(assignmentId: number, code?: string): Promise<void> {
   const trimmed = code?.replace(/\D/g, "") ?? "";
-  const { error } = await getSupabase().rpc("worker_check_in", { p_assignment_id: assignmentId, p_code: trimmed || null });
+  const { data, error } = await getSupabase().rpc("worker_check_in", { p_assignment_id: assignmentId, p_code: trimmed || null });
   if (error) throw error;
+  // 0013 öncesi veritabanında fonksiyon void döner (data null): eski davranış.
+  const result = data as CheckInResult | null;
+  if (result && !result.ok) throw { code: "22023", message: result.error ?? "Giriş kodu doğrulanamadı" };
 }
 
 export async function workerCompleteWork(assignmentId: number): Promise<void> {

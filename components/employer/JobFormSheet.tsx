@@ -1,7 +1,8 @@
 import type React from "react";
 import { useRef, useState } from "react";
-import { Building2, ImagePlus, Loader2, Lock, MapPin, Plus, X } from "lucide-react";
-import type { Business, NewJob, ShowToast } from "@/types";
+import { Building2, ImagePlus, Loader2, Lock, MapPin, Plus, Save, Users, X } from "lucide-react";
+import type { Business, Job, JobPatch, NewJob, ShowToast } from "@/types";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { COLORS } from "@/lib/theme";
 import { JobImageError, removeJobImages, uploadJobImage } from "@/lib/services/jobs";
 import { CATEGORIES, DIFFICULTY_LEVELS } from "@/data/categories";
@@ -17,6 +18,29 @@ function formatDateLabel(value: string): string {
   const day = date.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" });
   const weekday = date.toLocaleDateString("tr-TR", { weekday: "long" });
   return `${day}, ${weekday}`;
+}
+
+// Yerel tarih + saat → ISO. Bitiş başlangıçtan önce/eşitse gece vardiyası sayılır (ertesi gün).
+function toRange(date: string, start: string, end: string): { startsAt: string; endsAt: string } {
+  const s = new Date(`${date}T${start}:00`);
+  const e = new Date(`${date}T${end}:00`);
+  if (e.getTime() <= s.getTime()) e.setDate(e.getDate() + 1);
+  return { startsAt: s.toISOString(), endsAt: e.toISOString() };
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const localTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+// Düzenlemede başlangıç değerleri: zaman damgası varsa ondan, yoksa "09:00 - 18:00" etiketinden.
+function initialSchedule(job?: Job): { date: string; start: string; end: string } {
+  if (job?.startsAt) {
+    const s = new Date(job.startsAt);
+    const e = job.endsAt ? new Date(job.endsAt) : null;
+    return { date: localDate(s), start: localTime(s), end: e ? localTime(e) : "18:00" };
+  }
+  const m = job?.hours.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+  return { date: todayIso(), start: m ? m[1].padStart(5, "0") : "09:00", end: m ? m[2].padStart(5, "0") : "18:00" };
 }
 
 function todayIso(): string {
@@ -57,28 +81,43 @@ function Thumb({ url, onRemove, large }: { url: string; onRemove: () => void; la
 export function JobFormSheet({
   ownerId,
   business,
+  job,
+  approvedCount = 0,
+  scheduleLocked = false,
   onClose,
   onSubmit,
+  onUpdate,
   showToast,
 }: {
   ownerId: string;
   business: Business;
+  // Verilirse düzenleme modu (görseller değişmez; firma/kategori/konum işletmeden gelir).
+  job?: Job;
+  // Onaylanmış kişi sayısı: kontenjan bunun altına inemez (0015).
+  approvedCount?: number;
+  // İş kaydı olan ilanda ücret/tarih/saat değiştirilemez (veritabanı da engeller).
+  scheduleLocked?: boolean;
   onClose: () => void;
-  onSubmit: (job: NewJob) => Promise<boolean>;
+  onSubmit?: (job: NewJob) => Promise<boolean>;
+  onUpdate?: (patch: JobPatch) => Promise<boolean>;
   showToast: ShowToast;
 }) {
+  const isEdit = !!job;
+  const schedule = initialSchedule(job);
   const company = business.name;
   const category = business.category;
   const location = business.location;
   const categoryInfo = CATEGORIES.find((c) => c.key === category);
-  const [title, setTitle] = useState("");
-  const [pay, setPay] = useState("");
-  const [workType, setWorkType] = useState(WORK_TYPES[1]);
-  const [date, setDate] = useState(todayIso());
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("18:00");
-  const [difficulty, setDifficulty] = useState("Orta");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState(job?.title ?? "");
+  const [pay, setPay] = useState(job ? String(parseInt(job.pay.replace(/\D/g, ""), 10) || "") : "");
+  const [workType, setWorkType] = useState(job?.workType ?? WORK_TYPES[1]);
+  const [date, setDate] = useState(schedule.date);
+  const [startTime, setStartTime] = useState(schedule.start);
+  const [endTime, setEndTime] = useState(schedule.end);
+  const [difficulty, setDifficulty] = useState(job?.difficulty ?? "Orta");
+  const [description, setDescription] = useState(job?.description ?? "");
+  const [capacity, setCapacity] = useState(String(job?.capacity ?? 1));
+  const [isActive, setIsActive] = useState(job?.isActive ?? true);
   const [cover, setCover] = useState<string | null>(null);
   const [gallery, setGallery] = useState<string[]>([]);
   const [uploading, setUploading] = useState<"cover" | "gallery" | null>(null);
@@ -145,8 +184,49 @@ export function JobFormSheet({
       showToast("Çalışma tarihini seçin", errorIcon);
       return;
     }
+    const capacityNumber = parseInt(capacity, 10);
+    if (!capacityNumber || capacityNumber < 1 || capacityNumber > 100) {
+      showToast("Kontenjan 1 ile 100 arasında olmalı", errorIcon);
+      return;
+    }
+    if (capacityNumber < approvedCount) {
+      showToast(`Kontenjan, onaylanmış kişi sayısının (${approvedCount}) altına inemez`, errorIcon);
+      return;
+    }
+    const range = toRange(date, startTime, endTime);
+    if (!isEdit && Date.parse(range.endsAt) < Date.now()) {
+      showToast("Bitiş zamanı geçmiş olamaz", errorIcon);
+      return;
+    }
+
+    if (isEdit) {
+      setSubmitting(true);
+      const patch: JobPatch = {
+        title: title.trim().slice(0, 120),
+        description: description.trim().slice(0, 4000) || `${company.trim()} bünyesinde görev alacak çalışma arkadaşı arıyoruz.`,
+        workType,
+        difficulty,
+        capacity: capacityNumber,
+        isActive,
+      };
+      if (!scheduleLocked) {
+        patch.pay = `${payNumber.toLocaleString("tr-TR")} ₺ / Günlük`;
+        patch.hours = `${startTime} - ${endTime}`;
+        patch.date = formatDateLabel(date);
+        patch.startsAt = range.startsAt;
+        patch.endsAt = range.endsAt;
+      }
+      const ok = (await onUpdate?.(patch)) ?? false;
+      setSubmitting(false);
+      if (ok) {
+        submitted.current = true;
+        onClose();
+      }
+      return;
+    }
+
     setSubmitting(true);
-    const ok = await onSubmit({
+    const ok = await onSubmit!({
       title: title.trim().slice(0, 120),
       company: company.trim().slice(0, 120),
       location: location.trim().slice(0, 120),
@@ -163,6 +243,9 @@ export function JobFormSheet({
       // Kapak seçilmezse işletmenin kapak fotoğrafı kullanılır.
       coverImageUrl: cover ?? business.coverUrl,
       galleryUrls: gallery,
+      startsAt: range.startsAt,
+      endsAt: range.endsAt,
+      capacity: capacityNumber,
     });
     setSubmitting(false);
     if (ok) {
@@ -173,13 +256,13 @@ export function JobFormSheet({
 
   return (
     <BottomSheet
-      title="Yeni İlan Aç"
-      subtitle="İlan yayına alındığında işçilerin akışında görünür."
+      title={isEdit ? "İlanı Düzenle" : "Yeni İlan Aç"}
+      subtitle={isEdit ? "Değişiklikler kaydedilince işçilerin akışına yansır." : "İlan yayına alındığında işçilerin akışında görünür."}
       onClose={close}
       footer={
         <PrimaryButton onClick={submit} disabled={submitting || uploading !== null} tone="success">
-          {submitting ? <Loader2 size={16} className="motion-safe:animate-spin" /> : <Plus size={16} />}
-          {submitting ? "Yayınlanıyor…" : "İlanı Yayına Al"}
+          {submitting ? <Loader2 size={16} className="motion-safe:animate-spin" /> : isEdit ? <Save size={16} /> : <Plus size={16} />}
+          {submitting ? (isEdit ? "Kaydediliyor…" : "Yayınlanıyor…") : isEdit ? "Değişiklikleri Kaydet" : "İlanı Yayına Al"}
         </PrimaryButton>
       }
     >
@@ -211,6 +294,28 @@ export function JobFormSheet({
           İlan bu işletme adına, bu sektör ve konumla yayınlanır. Değiştirmek için Profil sekmesinden işletmeni düzenle.
         </div>
 
+        {isEdit && (
+          <div className="rounded-2xl border p-3 flex items-center justify-between gap-3" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+            <div className="min-w-0">
+              <div style={font(600, 12)}>{isActive ? "Yayında" : "Yayından kaldırıldı"}</div>
+              <div style={{ ...font(400, 10, COLORS.textLight), lineHeight: 1.5 }}>
+                {approvedCount > 0 ? `${approvedCount} kişi onaylandı. ` : ""}Kontenjan dolunca ilan otomatik kapanır.
+              </div>
+            </div>
+            <ToggleSwitch checked={isActive} onChange={setIsActive} />
+          </div>
+        )}
+        {isEdit && scheduleLocked && (
+          <div className="rounded-xl p-3 flex items-start gap-2" style={{ background: "rgba(245,158,11,0.12)" }}>
+            <Lock size={13} color="#B45309" className="flex-shrink-0 mt-0.5" />
+            <span style={{ ...font(500, 11, "#B45309"), lineHeight: 1.5 }}>
+              Onaylanmış çalışanı olan ilanda ücret, tarih ve saat değiştirilemez; anlaşma korunur. Başlık, açıklama ve kontenjanı güncelleyebilirsin.
+            </span>
+          </div>
+        )}
+
+        {!isEdit && (
+        <>
         {/* Kapak fotoğrafı */}
         <div>
           <div style={fieldLabelStyle}>
@@ -292,6 +397,9 @@ export function JobFormSheet({
           </div>
         </div>
 
+        </>
+        )}
+
         <Field label="İlan Başlığı">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Örn: Hafta Sonu Garson" style={fieldStyle} />
         </Field>
@@ -306,21 +414,64 @@ export function JobFormSheet({
             </select>
           </Field>
           <Field label="Günlük Ücret (₺)">
-            <input value={pay} onChange={(e) => setPay(e.target.value)} inputMode="numeric" placeholder="1.000" style={fieldStyle} />
+            <input
+              value={pay}
+              onChange={(e) => setPay(e.target.value)}
+              inputMode="numeric"
+              placeholder="1.000"
+              disabled={scheduleLocked}
+              style={{ ...fieldStyle, opacity: scheduleLocked ? 0.6 : 1 }}
+            />
           </Field>
         </div>
 
-        <Field label="Çalışma Tarihi">
-          <input type="date" value={date} min={todayIso()} onChange={(e) => setDate(e.target.value)} style={fieldStyle} />
-        </Field>
         <div className="grid grid-cols-2 gap-2.5">
-          <Field label="Başlangıç Saati">
-            <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} style={fieldStyle} />
+          <Field label="Çalışma Tarihi">
+            <input
+              type="date"
+              value={date}
+              min={isEdit ? undefined : todayIso()}
+              onChange={(e) => setDate(e.target.value)}
+              disabled={scheduleLocked}
+              style={{ ...fieldStyle, opacity: scheduleLocked ? 0.6 : 1 }}
+            />
           </Field>
-          <Field label="Bitiş Saati">
-            <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} style={fieldStyle} />
+          <Field label="Kontenjan (kişi)">
+            <div className="relative">
+              <input
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                inputMode="numeric"
+                placeholder="1"
+                style={{ ...fieldStyle, paddingRight: 34 }}
+              />
+              <Users size={14} color={COLORS.textLight} className="absolute right-3 top-1/2 -translate-y-1/2" />
+            </div>
           </Field>
         </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Field label="Başlangıç Saati">
+            <input
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              disabled={scheduleLocked}
+              style={{ ...fieldStyle, opacity: scheduleLocked ? 0.6 : 1 }}
+            />
+          </Field>
+          <Field label="Bitiş Saati">
+            <input
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              disabled={scheduleLocked}
+              style={{ ...fieldStyle, opacity: scheduleLocked ? 0.6 : 1 }}
+            />
+          </Field>
+        </div>
+        {endTime <= startTime && !scheduleLocked && (
+          <div style={{ ...font(400, 10, COLORS.textLight), marginTop: -8 }}>Bitiş saati başlangıçtan önce: gece vardiyası olarak ertesi gün biter.</div>
+        )}
 
         <Field label="Zorluk">
           <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} style={fieldStyle}>

@@ -33,7 +33,35 @@ function toApplication(row: ApplicationWithJob): Application {
     company: row.jobs?.company ?? "",
     date: `Başvuru: ${formatDayLabel(row.created_at)}`,
     status: applicationStatusLabel(row.status),
+    rawStatus: row.status,
   };
+}
+
+// Başvuru akışındaki sunucu hatalarını gerçek nedeniyle gösterir (ham hata konsola yazılır).
+export function applicationErrorMessage(error: unknown, fallback: string): string {
+  const e = error as { code?: string; message?: string; details?: string } | null;
+  console.error("[basvuru]", e?.code ?? "kodsuz", e?.message, e?.details ?? "");
+  switch (e?.code) {
+    case "22023":
+    case "P0002":
+      if (e.message) return e.message;
+      break;
+    case "42501":
+      return "Bu ilana başvuru yapılamıyor: ilan yayında değil, kendi ilanın ya da hesabın işveren hesabı.";
+    case "23503":
+      return "İlan artık mevcut değil; listeyi yenile.";
+    case "PGRST301":
+    case "PGRST302":
+      return "Oturumun sona ermiş; çıkış yapıp tekrar giriş yap.";
+  }
+  if (!e?.code && /fetch|network|failed/i.test(e?.message ?? "")) return "Bağlantı kurulamadı; internetini kontrol edip tekrar dene.";
+  return fallback;
+}
+
+// İşçi yalnızca bekleyen başvurusunu geri çeker; işverene bildirim gider (0014).
+export async function withdrawApplication(id: number): Promise<void> {
+  const { error } = await getSupabase().rpc("withdraw_application", { p_application_id: id });
+  if (error) throw error;
 }
 
 // RLS yöneticiye herkesin başvurusunu gösterir; bu yüzden kullanıcıya göre ayrıca süzülür.

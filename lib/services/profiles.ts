@@ -61,7 +61,9 @@ export async function updateProfile(id: string, patch: ProfilePatch): Promise<Us
   return toProfile(data);
 }
 
-export async function withdrawBalance(): Promise<void> {
-  const { error } = await getSupabase().rpc("withdraw_balance");
+// 0014: kayıtlı IBAN gerekir; çekim kaydedilir ve referans döner (simülasyon, gerçek transfer yok).
+export async function withdrawBalance(accountId?: number): Promise<string | null> {
+  const { data, error } = await getSupabase().rpc("withdraw_balance", accountId ? { p_account_id: accountId } : {});
   if (error) throw error;
+  return (data as string | null) ?? null;
 }

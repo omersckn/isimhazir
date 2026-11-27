@@ -1,13 +1,16 @@
-import { useState } from "react";
-import { ArrowDownLeft, CheckCircle2, X, Wallet, Loader2, Landmark } from "lucide-react";
-import type { JobAssignment, ShowToast } from "@/types";
+import { useEffect, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, X, Wallet, Loader2, Landmark, Plus } from "lucide-react";
+import type { JobAssignment, PayoutAccount, ShowToast, Withdrawal } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { formatAmount, formatPaidAt } from "@/lib/services/assignments";
+import { listPayoutAccounts, listWithdrawals, maskIban } from "@/lib/services/payouts";
+import { ReceiptSheet } from "@/components/ui/ReceiptSheet";
 
 export function WalletModal({
   user,
   onClose,
   onWithdrawBalance,
+  onOpenPaymentMethods,
   showToast,
   payouts,
   payoutsLoading = false,
@@ -15,6 +18,8 @@ export function WalletModal({
   user: any;
   onClose: () => void;
   onWithdrawBalance: () => Promise<boolean>;
+  // IBAN yoksa Ayarlar > Ödeme Yöntemleri'ne gider.
+  onOpenPaymentMethods?: () => void;
   showToast: ShowToast;
   // İşçiye ödenmiş gerçek iş kayıtları (0011), en yeni önce.
   payouts: JobAssignment[];
@@ -25,23 +30,53 @@ export function WalletModal({
 
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  // Kayıtlı IBAN'lar ve çekim geçmişi (0014); null: yükleniyor.
+  const [accounts, setAccounts] = useState<PayoutAccount[] | null>(null);
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [receipt, setReceipt] = useState<JobAssignment | null>(null);
 
-  const handleWithdraw = () => {
-    if (balance === 0 || isWithdrawing) return;
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    listPayoutAccounts(user.id)
+      .then((list) => {
+        if (!cancelled) setAccounts(list);
+      })
+      .catch(() => {
+        if (!cancelled) setAccounts([]);
+      });
+    listWithdrawals(user.id)
+      .then((list) => {
+        if (!cancelled) setWithdrawals(list);
+      })
+      .catch(() => {
+        // Çekim geçmişi gösterilmez.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, reloadKey]);
+
+  const account = accounts?.[0] ?? null;
+  const noAccount = accounts !== null && accounts.length === 0;
+
+  const handleWithdraw = async () => {
+    if (balance === 0 || isWithdrawing || !account) return;
     setIsWithdrawing(true);
-    setTimeout(async () => {
-      const ok = await onWithdrawBalance();
-      setIsWithdrawing(false);
-      if (!ok) return;
-      setIsSuccess(true);
-      showToast("Para başarıyla banka hesabınıza aktarıldı.", <CheckCircle2 size={14} color="#FFFFFF" />);
-      setTimeout(() => {
-        setIsSuccess(false);
-      }, 3000);
-    }, 1400);
+    const ok = await onWithdrawBalance();
+    setIsWithdrawing(false);
+    if (!ok) return;
+    setIsSuccess(true);
+    setReloadKey((k) => k + 1);
+    showToast(`${formatAmount(balance)} ${maskIban(account.iban)} hesabına aktarıldı`, <CheckCircle2 size={14} color="#FFFFFF" />);
+    setTimeout(() => {
+      setIsSuccess(false);
+    }, 3000);
   };
 
   return (
+    <>
     <div
       className="absolute inset-0 flex items-center justify-center px-6"
       style={{ background: "rgba(0,0,0,0.6)", zIndex: 60 }}
@@ -70,12 +105,18 @@ export function WalletModal({
             {balance.toLocaleString("tr-TR")} ₺
           </div>
           <div style={{ fontFamily: "Poppins", fontSize: 10, opacity: 0.75, marginTop: 2 }}>
-            {balance === 0 ? "Çekilebilir bakiye bulunmuyor" : "Anında IBAN hesabına aktarılabilir"}
+            {balance === 0
+              ? "Çekilebilir bakiye bulunmuyor"
+              : account
+                ? `${account.bankName || "Kayıtlı hesap"} · ${maskIban(account.iban)} hesabına aktarılır`
+                : noAccount
+                  ? "Para çekmek için önce IBAN ekle"
+                  : "Hesap bilgisi yükleniyor…"}
           </div>
 
           <button
             onClick={handleWithdraw}
-            disabled={isWithdrawing || balance === 0 || isSuccess}
+            disabled={isWithdrawing || balance === 0 || isSuccess || !account}
             className="w-full mt-4 py-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer"
             style={{
               background: isSuccess ? COLORS.success : "rgba(255,255,255,0.2)",
@@ -83,7 +124,7 @@ export function WalletModal({
               fontFamily: "Poppins",
               fontWeight: 600,
               fontSize: 13,
-              opacity: balance === 0 && !isSuccess ? 0.55 : 1,
+              opacity: (balance === 0 || !account) && !isSuccess ? 0.55 : 1,
             }}
           >
             {isWithdrawing ? (
@@ -100,6 +141,18 @@ export function WalletModal({
               </>
             )}
           </button>
+          {noAccount && onOpenPaymentMethods && (
+            <button
+              onClick={onOpenPaymentMethods}
+              className="w-full mt-2 py-2 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+              style={{ background: "#FFFFFF", color: "#1E40AF", fontFamily: "Poppins", fontWeight: 600, fontSize: 12 }}
+            >
+              <Plus size={14} /> IBAN Ekle
+            </button>
+          )}
+          <div style={{ fontFamily: "Poppins", fontSize: 9, opacity: 0.7, marginTop: 8 }}>
+            Not: Ödeme altyapısı test aşamasında; aktarım kaydedilir ancak gerçek banka transferi yapılmaz.
+          </div>
         </div>
 
         <div className="flex items-center justify-between mb-2 gap-2">
@@ -130,7 +183,13 @@ export function WalletModal({
         ) : (
           <div className="flex flex-col gap-2">
             {payouts.map((p) => (
-              <div key={p.id} className="flex items-start gap-3 p-3 rounded-2xl border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+              <button
+                key={p.id}
+                onClick={() => setReceipt(p)}
+                aria-label={`${p.jobTitle} iş özeti`}
+                className="w-full text-left flex items-start gap-3 p-3 rounded-2xl border cursor-pointer"
+                style={{ background: COLORS.bg, borderColor: COLORS.border }}
+              >
                 <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "rgba(16,185,129,0.15)" }}>
                   <ArrowDownLeft size={16} color={COLORS.success} />
                 </div>
@@ -158,11 +217,41 @@ export function WalletModal({
                     )}
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
+          </div>
+        )}
+
+        {withdrawals.length > 0 && (
+          <div className="mt-4">
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary, marginBottom: 8 }}>Çekimler</div>
+            <div className="flex flex-col gap-2">
+              {withdrawals.map((w) => (
+                <div key={w.id} className="flex items-center gap-3 p-3 rounded-2xl border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "rgba(37,99,235,0.12)" }}>
+                    <ArrowUpRight size={16} color={COLORS.primary} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>
+                        {w.bankName || "Banka hesabı"} •••• {w.ibanLast4}
+                      </span>
+                      <span className="flex-shrink-0" style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.primary }}>
+                        −{formatAmount(w.amount)}
+                      </span>
+                    </div>
+                    <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.textLight }}>
+                      {formatPaidAt(w.createdAt)} · {w.ref}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
     </div>
+    {receipt && <ReceiptSheet assignment={receipt} onClose={() => setReceipt(null)} />}
+    </>
   );
 }

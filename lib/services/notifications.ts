@@ -51,6 +51,48 @@ export async function markNotificationsRead(userId: string, ids: number[]): Prom
   if (error) throw error;
 }
 
+// Yeni bildirimleri anlık dinler (Realtime, RLS'e uyar; 0015 notifications'ı yayına ekler).
+// Başvuru ve iş kaydı değişiklikleri bildirim ürettiği için çağıran taraf bu olayla ilgili listeleri yeniler.
+// Kısa aralıkta gelen olaylar tek çağrıda birleştirilir. Aboneliği kapatan fonksiyonu döner.
+export function subscribeToNotifications(
+  userId: string,
+  onNotification: (n: { type: string; title: string }) => void,
+  debounceMs = 400,
+): () => void {
+  const supabase = getSupabase();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: { type: string; title: string }[] = [];
+  let closed = false;
+  const flush = () => {
+    timer = null;
+    if (closed) return;
+    const batch = pending;
+    pending = [];
+    // Aynı türden birden fazla olay tek yenilemeye yeter.
+    const seen = new Set<string>();
+    for (const n of batch) {
+      if (seen.has(n.type)) continue;
+      seen.add(n.type);
+      onNotification(n);
+    }
+  };
+  const channel = supabase
+    .channel(`notifications-${userId}-${Math.random().toString(36).slice(2)}`)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, (payload) => {
+      const row = payload.new as Partial<NotificationRow>;
+      // RLS yöneticiye herkesinkini gösterir: yalnızca kendine ve genel duyurulara tepki ver.
+      if (row.target_user_id && row.target_user_id !== userId) return;
+      pending.push({ type: row.type ?? "system", title: row.title ?? "" });
+      if (!timer) timer = setTimeout(flush, debounceMs);
+    })
+    .subscribe();
+  return () => {
+    closed = true;
+    if (timer) clearTimeout(timer);
+    supabase.removeChannel(channel);
+  };
+}
+
 // RLS: yalnızca yönetici. target: "all" veya kullanıcı id'si.
 export async function sendSystemNotification(input: { title: string; body: string; target: string }): Promise<AppNotification> {
   const { data, error } = await getSupabase()

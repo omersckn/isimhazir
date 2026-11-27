@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Briefcase, Star, Heart, CalendarPlus, Mail } from "lucide-react";
+import { Briefcase, Star, Heart, CalendarPlus, Mail, Undo2, Loader2, XCircle, ReceiptText } from "lucide-react";
 import type { Application, JobAssignment, JobOffer } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { completedAssignments } from "@/lib/services/assignments";
@@ -10,6 +10,7 @@ import { JobOfferCard } from "@/components/worker/JobOfferCard";
 import { WorkerAssignmentCard } from "@/components/worker/WorkerAssignmentCard";
 import { RatingModal } from "@/components/worker/RatingModal";
 import { StatusBadge } from "@/components/worker/StatusBadge";
+import { ReceiptSheet } from "@/components/ui/ReceiptSheet";
 
 export function ApplicationsScreen({
   jobs,
@@ -40,11 +41,15 @@ export function ApplicationsScreen({
   busyAssignmentIds,
   onCheckIn,
   onCompleteWork,
+  // Bekleyen başvuruyu geri çekme (0014).
+  onWithdrawApplication,
+  withdrawingIds,
 }: any) {
   const assignmentByApp = new Map<number, JobAssignment>((assignments as JobAssignment[]).map((a) => [a.applicationId, a]));
   const pendingOfferCount = (offers as JobOffer[]).filter((o) => o.status === "pending" && o.job?.isActive).length;
   const appliedJobIds = new Set<number>((applications as Application[]).map((a) => a.jobId));
   const [ratingTarget, setRatingTarget] = useState<any>(null);
+  const [receiptTarget, setReceiptTarget] = useState<JobAssignment | null>(null);
   // Geçmiş işler gerçek iş kayıtlarından (job_assignments) gelir; değerlendirme anahtarı iş kaydının id'sidir.
   const history = completedAssignments(assignments as JobAssignment[]).map((a) => ({
     id: a.id,
@@ -52,7 +57,15 @@ export function ApplicationsScreen({
     company: a.jobCompany,
     date: a.jobDate,
   }));
-  const list: any[] = tab === "pending" ? applications : history;
+  // Sekmeler: Bekleyen (yalnızca 'İnceleniyor') · Onaylanan (süren işler) · Geçmiş İşlerim (tamamlanan + sonuçlanmayan).
+  const apps = applications as Application[];
+  const completedAppIds = new Set(completedAssignments(assignments as JobAssignment[]).map((a) => a.applicationId));
+  const pendingApps = apps.filter((a) => a.rawStatus === "İnceleniyor");
+  const approvedApps = apps.filter((a) => a.rawStatus === "approved" && !completedAppIds.has(a.id));
+  const rejectedApps = apps.filter((a) => a.rawStatus === "rejected");
+  const [confirmWithdrawId, setConfirmWithdrawId] = useState<number | null>(null);
+  const list: any[] = tab === "pending" ? pendingApps : tab === "approved" ? approvedApps : history;
+  const showRejected = tab === "history" && rejectedApps.length > 0;
   const savedJobs = jobs.filter((j: any) => favorites[j.id]);
 
   return (
@@ -64,7 +77,8 @@ export function ApplicationsScreen({
 
       <div className="px-6 mt-4 flex gap-1.5 overflow-x-auto no-scrollbar">
         {[
-          { key: "pending", label: `Bekleyen (${applications.length})` },
+          { key: "pending", label: `Bekleyen (${pendingApps.length})` },
+          { key: "approved", label: `Onaylanan (${approvedApps.length})` },
           { key: "history", label: "Geçmiş İşlerim" },
           { key: "saved", label: "Kaydedilenler" },
           { key: "offers", label: "Gelen Teklifler", badge: pendingOfferCount },
@@ -142,7 +156,7 @@ export function ApplicationsScreen({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
             {savedJobs.map((job: any) => (
-              <JobCard key={job.id} job={job} isFavorite={true} onToggleFavorite={onToggleFavorite} onOpen={() => onOpenJob(job)} onQuickApply={onQuickApply} />
+              <JobCard key={job.id} job={job} applied={appliedJobIds.has(job.id)} isFavorite={true} onToggleFavorite={onToggleFavorite} onOpen={() => onOpenJob(job)} onQuickApply={onQuickApply} />
             ))}
             </div>
           )
@@ -153,21 +167,26 @@ export function ApplicationsScreen({
               <div key={i} className="h-24 rounded-2xl border motion-safe:animate-pulse" style={{ background: COLORS.white, borderColor: COLORS.border }} />
             ))}
           </div>
-        ) : list.length === 0 ? (
+        ) : list.length === 0 && !showRejected ? (
           <div className="flex flex-col items-center text-center mt-8 px-4">
             <div className="w-14 h-14 rounded-full flex items-center justify-center mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
               <Briefcase size={22} color={COLORS.textLight} />
             </div>
             <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>
-              {tab === "pending" ? "Henüz aktif başvurun yok" : "Henüz tamamlanan işin yok"}
+              {tab === "pending" ? "Bekleyen başvurun yok" : tab === "approved" ? "Onaylanmış, süren işin yok" : "Henüz tamamlanan işin yok"}
             </div>
             <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.textLight, marginTop: 4, lineHeight: 1.5 }}>
-              {tab === "pending" ? "Ana sayfadaki ilanlara başvurduğunda burada listelenecek." : "Tamamladığın işler ve verdiğin puanlar burada listelenecek."}
+              {tab === "pending"
+                ? "Ana sayfadaki ilanlara başvurduğunda, işveren karar verene kadar burada listelenir."
+                : tab === "approved"
+                  ? "İşveren başvurunu onayladığında işe geliş kodu ve iş takibi burada görünür."
+                  : "Tamamladığın işler ve verdiğin puanlar burada listelenecek."}
             </div>
           </div>
         ) : (
-          list.map((item: any) =>
-            tab === "pending" && assignmentByApp.has(item.id) ? (
+          <>
+          {list.map((item: any) =>
+            tab === "approved" && assignmentByApp.has(item.id) ? (
               <WorkerAssignmentCard
                 key={item.id}
                 assignment={assignmentByApp.get(item.id)!}
@@ -182,13 +201,40 @@ export function ApplicationsScreen({
                   <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 14, color: COLORS.secondary }}>{item.title}</div>
                   <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted }}>{item.company}</div>
                 </div>
-                <StatusBadge status={tab === "pending" ? item.status : "Tamamlandı"} />
+                <StatusBadge status={tab === "history" ? "Tamamlandı" : item.status} />
               </div>
               <div className="flex items-center justify-between mt-1">
                 <span style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.textLight }}>{item.date}</span>
               </div>
 
-              {tab === "pending" && item.status === "Kabul Edildi" && (
+              {tab === "pending" && onWithdrawApplication && (
+                <button
+                  onClick={() => {
+                    if (confirmWithdrawId === item.id) {
+                      setConfirmWithdrawId(null);
+                      onWithdrawApplication(item);
+                    } else {
+                      setConfirmWithdrawId(item.id);
+                    }
+                  }}
+                  onBlur={() => setConfirmWithdrawId(null)}
+                  disabled={!!withdrawingIds?.has(item.id)}
+                  className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl cursor-pointer disabled:cursor-not-allowed"
+                  style={{
+                    background: confirmWithdrawId === item.id ? "#EF4444" : "rgba(239,68,68,0.08)",
+                    color: confirmWithdrawId === item.id ? "#FFFFFF" : "#EF4444",
+                    fontFamily: "Poppins",
+                    fontWeight: 600,
+                    fontSize: 12,
+                    opacity: withdrawingIds?.has(item.id) ? 0.6 : 1,
+                  }}
+                >
+                  {withdrawingIds?.has(item.id) ? <Loader2 size={15} className="motion-safe:animate-spin" /> : <Undo2 size={15} />}
+                  {confirmWithdrawId === item.id ? "Geri çekmeyi onayla" : "Başvuruyu Geri Çek"}
+                </button>
+              )}
+
+              {tab === "approved" && item.status === "Kabul Edildi" && (
                 <button
                   onClick={() => onAddToCalendar(item)}
                   className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl cursor-pointer"
@@ -197,6 +243,19 @@ export function ApplicationsScreen({
                   <CalendarPlus size={16} /> İş Gününü Takvime Ekle
                 </button>
               )}
+
+              {tab === "history" && (() => {
+                const assignment = (assignments as JobAssignment[]).find((a) => a.id === item.id);
+                return assignment ? (
+                  <button
+                    onClick={() => setReceiptTarget(assignment)}
+                    className="mt-1 self-start flex items-center gap-1.5 cursor-pointer"
+                    style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.primary }}
+                  >
+                    <ReceiptText size={13} /> İş Özeti / Dekont
+                  </button>
+                ) : null;
+              })()}
 
               {tab === "history" &&
                 (jobRatings[item.id] ? (
@@ -223,11 +282,33 @@ export function ApplicationsScreen({
                 ))}
             </div>
             ),
-          )
+          )}
+          {showRejected && (
+            <div className="mt-4">
+              <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.muted, marginBottom: 8 }}>
+                Sonuçlanmayan başvurular ({rejectedApps.length})
+              </div>
+              {rejectedApps.map((item) => (
+                <div key={item.id} className="w-full rounded-2xl p-3 flex items-center gap-3 mb-2 border" style={{ background: COLORS.white, borderColor: COLORS.border, opacity: 0.85 }}>
+                  <XCircle size={16} color={COLORS.textLight} className="flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <div className="truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>{item.title}</div>
+                    <div className="truncate" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.textLight }}>
+                      {item.company} · {item.date}
+                    </div>
+                  </div>
+                  <StatusBadge status={item.status} />
+                </div>
+              ))}
+            </div>
+          )}
+          </>
         )}
       </div>
 
       <BottomNav active="jobs" onNavigate={onNavigate} unreadCount={unreadCount} messageCount={messageCount} />
+
+      {receiptTarget && <ReceiptSheet assignment={receiptTarget} onClose={() => setReceiptTarget(null)} />}
 
       {ratingTarget && (
         <RatingModal

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Briefcase, Calendar, Clock, ImageIcon, MapPin, Plus, Trash2, Users } from "lucide-react";
+import { Briefcase, Calendar, Clock, ImageIcon, Lock, MapPin, Pencil, Plus, Trash2, Users } from "lucide-react";
 import type { IncomingApplication, Job } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
@@ -23,6 +23,8 @@ export function MyJobsTab({
   onCreate,
   onToggleActive,
   onDelete,
+  onEdit,
+  historyJobIds = new Set<number>(),
   onOpenApplications,
 }: {
   jobs: Job[];
@@ -31,6 +33,9 @@ export function MyJobsTab({
   onCreate: () => void;
   onToggleActive: (job: Job, active: boolean) => void;
   onDelete: (job: Job) => void;
+  onEdit?: (job: Job) => void;
+  // İş kaydı (onaylanmış başvuru / ödeme geçmişi) olan ilanlar silinemez, yalnızca yayından kaldırılır (0013).
+  historyJobIds?: Set<number>;
   onOpenApplications: () => void;
 }) {
   // Silme iki adımlı: ilk dokunuş onay ister.
@@ -127,6 +132,16 @@ export function MyJobsTab({
                     <Chip tint="rgba(37,99,235,0.1)" color={COLORS.primary}>
                       <Users size={10} /> {count} başvuru
                     </Chip>
+                    {(() => {
+                      // Kontenjan doluluğu (0015): onaylanan / kişi sayısı
+                      const approved = applications.filter((a) => a.jobId === job.id && a.status === "approved").length;
+                      const full = approved >= job.capacity;
+                      return (
+                        <Chip tint={full ? "rgba(245,158,11,0.15)" : COLORS.bg} color={full ? "#B45309" : COLORS.muted}>
+                          {approved}/{job.capacity} kişi{full ? " · dolu" : ""}
+                        </Chip>
+                      );
+                    })()}
                   </div>
 
                   <div className="flex items-center justify-between mt-1 pt-2.5" style={{ borderTop: `1px solid ${COLORS.border}` }}>
@@ -134,6 +149,25 @@ export function MyJobsTab({
                       <ToggleSwitch checked={job.isActive} onChange={(v) => onToggleActive(job, v)} />
                       <span style={font(500, 11, COLORS.muted)}>{job.isActive ? "Yayında" : "Yayından kaldırıldı"}</span>
                     </div>
+                    <div className="flex items-center gap-1.5">
+                    {onEdit && (
+                      <button
+                        onClick={() => onEdit(job)}
+                        className="h-8 px-2.5 rounded-lg flex items-center gap-1.5 cursor-pointer"
+                        style={{ background: "rgba(37,99,235,0.1)", ...font(600, 11, COLORS.primary) }}
+                      >
+                        <Pencil size={12} /> Düzenle
+                      </button>
+                    )}
+                    {historyJobIds.has(job.id) ? (
+                      <span
+                        className="h-8 px-2.5 rounded-lg flex items-center gap-1.5"
+                        title="Bu ilanda iş ve ödeme geçmişi var; kayıtlar korunur. İlanı yayından kaldırabilirsin."
+                        style={{ background: COLORS.bg, ...font(600, 10, COLORS.muted) }}
+                      >
+                        <Lock size={12} /> Silinemez
+                      </span>
+                    ) : (
                     <button
                       onClick={() => {
                         if (confirming) {
@@ -149,6 +183,8 @@ export function MyJobsTab({
                     >
                       <Trash2 size={13} /> {confirming ? "Silmeyi onayla" : "Sil"}
                     </button>
+                    )}
+                    </div>
                   </div>
                 </div>
               </div>

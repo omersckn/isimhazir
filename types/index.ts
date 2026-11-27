@@ -54,12 +54,34 @@ export interface Job {
   isActive: boolean;
   // İlanın bağlı olduğu işletme (0012); yönetici/örnek ilanlarda null.
   businessId: number | null;
+  // 0015: sıralama/süre kontrolü için gerçek zaman damgaları (date/hours okunabilir etiket olarak kalır).
+  startsAt: string | null;
+  endsAt: string | null;
+  // Kişi sayısı; dolunca ilan otomatik yayından kalkar.
+  capacity: number;
+  latitude: number | null;
+  longitude: number | null;
 }
 
-export type NewJob = Omit<Job, "id" | "ownerId" | "isActive" | "coverImageUrl" | "galleryUrls" | "businessId"> & {
+type JobExtras = "id" | "ownerId" | "isActive" | "coverImageUrl" | "galleryUrls" | "businessId" | "startsAt" | "endsAt" | "capacity" | "latitude" | "longitude";
+
+export type NewJob = Omit<Job, JobExtras> & {
   coverImageUrl?: string | null;
   galleryUrls?: string[];
+  startsAt?: string | null;
+  endsAt?: string | null;
+  capacity?: number;
 };
+
+// İlan düzenleme: firma/kategori/konum işletmeden gelir (0012), burada yer almaz.
+export type JobPatch = Partial<
+  Pick<Job, "title" | "description" | "pay" | "workType" | "hours" | "date" | "difficulty" | "startsAt" | "endsAt" | "capacity" | "isActive">
+>;
+
+export interface SearchEntry {
+  id: number;
+  query: string;
+}
 
 // İşverenin görebildiği herkese açık işçi bilgileri (telefon/e-posta/bakiye yok).
 export interface PublicWorker {
@@ -101,7 +123,10 @@ export interface Application {
   title: string;
   company: string;
   date: string;
+  // Arayüz etiketi: "İnceleniyor" | "Kabul Edildi" | "Reddedildi"
   status: string;
+  // Veritabanı değeri: "İnceleniyor" | "approved" | "rejected"
+  rawStatus: string;
 }
 
 export interface AppNotification {
@@ -214,6 +239,9 @@ export interface Business {
   logoUrl: string | null;
   coverUrl: string | null;
   galleryUrls: string[];
+  // 0015: mesafe hesabı için (il/ilçe eşleştirmesi veya cihaz konumu).
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export type BusinessInput = Omit<Business, "id" | "ownerId">;
@@ -233,6 +261,35 @@ export interface Review {
   jobCompany: string;
   createdAt: string;
   edited: boolean;
+}
+
+// İşçinin para çekme hesabı (0014). IBAN yalnızca sahibine döner.
+export interface PayoutAccount {
+  id: number;
+  iban: string;
+  holderName: string;
+  bankName: string;
+}
+
+export interface Withdrawal {
+  id: number;
+  amount: number;
+  ibanLast4: string;
+  bankName: string;
+  ref: string;
+  createdAt: string;
+}
+
+// Liderlik tablosu satırı: işverenlerin verdiği gerçek puanlar (0014).
+export interface TopWorker {
+  id: string;
+  name: string;
+  avatar: string | null;
+  headline: string;
+  showcasedBadgeIds: number[];
+  avgRating: number;
+  reviewCount: number;
+  completedJobs: number;
 }
 
 export type BadgeView = (typeof ALL_BADGES)[number] & { unlocked: boolean };

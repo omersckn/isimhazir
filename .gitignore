@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Test hesabı şifreleri ve yerel SQL notları asla commit edilmez (bkz. supabase/manual/README.md)
+test-credentials*
+supabase/manual/*.local.sql
+supabase/manual/*.local.md

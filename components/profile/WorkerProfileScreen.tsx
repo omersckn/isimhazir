@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 import { ALL_BADGES } from "@/data/badges";
-import { LANGUAGE_SKILLS } from "@/data/skills";
+import { LANGUAGE_SKILL_NAMES } from "@/data/skills";
+import { buildCvHtml, openCv } from "@/lib/cv";
 import { BadgeDetailModal } from "@/components/profile/BadgeDetailModal";
 import { ShowcaseEditModal } from "@/components/profile/ShowcaseEditModal";
 import { Avatar } from "@/components/ui/Avatar";
@@ -44,7 +45,9 @@ export function WorkerProfileScreen({
   reviewsLoading = false,
   reviewsError = null,
 }: any) {
-  const [cvDownloaded, setCvDownloaded] = useState(false);
+  const [cvState, setCvState] = useState<"idle" | "opened" | "downloaded">("idle");
+  const languages: string[] = skills.filter((s: string) => LANGUAGE_SKILL_NAMES.includes(s));
+  const sectorSkills: string[] = skills.filter((s: string) => !LANGUAGE_SKILL_NAMES.includes(s));
   const [selectedBadge, setSelectedBadge] = useState<any>(null);
   const [isEditingShowcase, setIsEditingShowcase] = useState(false);
 
@@ -61,9 +64,12 @@ export function WorkerProfileScreen({
 
   const [tempShowcase, setTempShowcase] = useState<number[]>(effectiveShowcase);
 
+  // Profil, yetenekler, rozetler ve işveren yorumlarından yazdırılabilir CV (tarayıcıdan PDF olarak kaydedilir).
   const handleDownloadCV = () => {
-    setCvDownloaded(true);
-    setTimeout(() => setCvDownloaded(false), 2200);
+    const html = buildCvHtml({ user, skills: sectorSkills, languages, completedJobs: completedJobsCount ?? 0, reviews });
+    const fileName = `${(user.name || "cv").trim().replace(/\s+/g, "-")}-CV.html`;
+    setCvState(openCv(html, fileName));
+    setTimeout(() => setCvState("idle"), 2600);
   };
 
   const achievements: { emoji: string; label: string }[] = [];
@@ -275,7 +281,7 @@ export function WorkerProfileScreen({
           <div className="flex items-center gap-2 mt-2">
             <Award size={15} color={COLORS.primary} />
             <span style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 12, color: COLORS.muted }}>
-              {isNewUser && unlockedIds.length === 0 ? "Henüz deneyim eklenmedi" : "Aktif Saha & Hizmet Deneyimi"}
+              {completedJobsCount > 0 ? `Platformda ${completedJobsCount} tamamlanmış iş` : "Platformda henüz tamamlanmış işin yok"}
             </span>
           </div>
         </div>
@@ -289,7 +295,7 @@ export function WorkerProfileScreen({
             <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.textLight }}>SEKTÖREL YETENEKLER</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {skills.map((s: string) => (
+            {sectorSkills.map((s: string) => (
               <span
                 key={s}
                 className="px-3 py-1.5 rounded-full flex items-center gap-1.5"
@@ -298,7 +304,7 @@ export function WorkerProfileScreen({
                 {s}
               </span>
             ))}
-            {skills.length === 0 && (
+            {sectorSkills.length === 0 && (
               <span style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.textLight }}>
                 Henüz sektörel yetenek eklenmedi. &quot;Profili Düzenle&quot;den seçebilirsin.
               </span>
@@ -307,17 +313,21 @@ export function WorkerProfileScreen({
 
           <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.textLight, marginTop: 14, marginBottom: 6 }}>DİL BECERİLERİ</div>
           <div className="flex flex-wrap gap-2">
-            {LANGUAGE_SKILLS.map((l) => (
+            {languages.map((l) => (
               <span
-                key={l.label}
+                key={l}
                 className="px-3 py-1.5 rounded-full flex items-center gap-1.5"
                 style={{ background: "rgba(37,99,235,0.1)", color: COLORS.primary, fontFamily: "Poppins", fontWeight: 500, fontSize: 11 }}
               >
                 <Globe size={11} />
-                {l.label}
-                <span style={{ opacity: 0.7, fontWeight: 400 }}>· {l.level}</span>
+                {l}
               </span>
             ))}
+            {languages.length === 0 && (
+              <span style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.textLight }}>
+                Yabancı dil eklenmedi. &quot;Profili Düzenle&quot;den dil becerini seçebilirsin.
+              </span>
+            )}
           </div>
         </div>
 
@@ -340,10 +350,10 @@ export function WorkerProfileScreen({
             className="w-full py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
             style={{ background: COLORS.secondary, color: COLORS.bg, fontFamily: "Poppins", fontWeight: 600, fontSize: 14 }}
           >
-            {cvDownloaded ? (
+            {cvState !== "idle" ? (
               <>
                 <CheckCircle2 size={17} color={COLORS.bg} />
-                CV Hazırlandı
+                {cvState === "opened" ? "CV açıldı · Yazdır / PDF olarak kaydet" : "CV indirildi"}
               </>
             ) : (
               <>

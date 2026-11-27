@@ -22,6 +22,8 @@ function toBusiness(row: BusinessRow): Business {
     logoUrl: row.logo_url,
     coverUrl: row.cover_url,
     galleryUrls: row.gallery_urls ?? [],
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
   };
 }
 
@@ -43,6 +45,8 @@ function toRow(input: BusinessInput) {
     logo_url: input.logoUrl,
     cover_url: input.coverUrl,
     gallery_urls: input.galleryUrls.slice(0, MAX_BUSINESS_GALLERY),
+    // 0015 öncesi şemada sütun yoktur: koordinat yalnızca biliniyorsa gönderilir.
+    ...(input.latitude !== null && input.longitude !== null ? { latitude: input.latitude, longitude: input.longitude } : {}),
   };
 }
 

@@ -3,14 +3,32 @@
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
-import type { AccountType, AppNotification, Application, Conversation, Job, JobAssignment, JobOffer, JobRating, NewJob, ProfilePatch, Review, ToastState, UserProfile } from "@/types";
+import type {
+  AccountType,
+  AppNotification,
+  Application,
+  Conversation,
+  Job,
+  JobAssignment,
+  JobOffer,
+  JobRating,
+  NewJob,
+  ProfilePatch,
+  Review,
+  SearchEntry,
+  ToastState,
+  UserProfile,
+} from "@/types";
 import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
 import { getProfile, updateProfile, withdrawBalance } from "@/lib/services/profiles";
 import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
-import { AlreadyAppliedError, applyToJob, listMyApplications } from "@/lib/services/applications";
-import { listMyNotifications, markNotificationsRead, sendSystemNotification } from "@/lib/services/notifications";
+import { AlreadyAppliedError, applicationErrorMessage, applyToJob, listMyApplications, withdrawApplication } from "@/lib/services/applications";
+import { payoutErrorMessage } from "@/lib/services/payouts";
+import { listMyNotifications, markNotificationsRead, sendSystemNotification, subscribeToNotifications } from "@/lib/services/notifications";
+import { MAX_SEARCH_HISTORY, clearSearchHistory, deleteSearch, listSearchHistory, recordSearch, searchKey } from "@/lib/services/searchHistory";
+import { type GeoPoint, geocodePlace, requestDeviceLocation } from "@/lib/geo";
 import { listSavedJobIds, saveJob, unsaveJob } from "@/lib/services/savedJobs";
 import { acceptInvitation, declineInvitation, invitationErrorMessage, listMyInvitations } from "@/lib/services/invitations";
 import { assignmentErrorMessage, completedAssignments, listMyAssignments, paidPayouts, workerCheckIn, workerCompleteWork } from "@/lib/services/assignments";
@@ -109,7 +127,13 @@ export default function App() {
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   // Oturum açıldıktan sonraki ilk yükleme bitene kadar true.
   const [dataLoading, setDataLoading] = useState(true);
-  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  // Kalıcı arama geçmişi (0015). İşlemler sırayla gönderilir: silme, yolda olan kaydı ezmesin.
+  const [searchHistory, setSearchHistory] = useState<SearchEntry[]>([]);
+  const searchVersion = useRef(0);
+  const searchOps = useRef<Promise<unknown>>(Promise.resolve());
+  // Cihaz konumu: yalnızca kullanıcı "Yakınımdaki" ile isteyince alınır, saklanmaz.
+  const [deviceLocation, setDeviceLocation] = useState<GeoPoint | null>(null);
+  const [locating, setLocating] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   const [showWallet, setShowWallet] = useState(false);
   const [showModeratorPanel, setShowModeratorPanel] = useState(false);
@@ -147,6 +171,8 @@ export default function App() {
     dataVersion.current += 1;
   };
   const applyingJobIds = useRef(new Set<number>());
+  // Geri çekilmekte olan başvurular (0014).
+  const [withdrawingIds, setWithdrawingIds] = useState<Set<number>>(new Set());
   const savingFavoriteIds = useRef(new Set<number>());
   // Her çıkışta artar; önceki oturumdan geç gelen yanıtlar yeni oturumu etkilemez.
   const sessionEpoch = useRef(0);
@@ -263,6 +289,17 @@ export default function App() {
       });
   };
 
+  const refreshSearchHistory = (userId: string) => {
+    const version = ++searchVersion.current;
+    listSearchHistory(userId)
+      .then((list) => {
+        if (searchVersion.current === version) setSearchHistory(list);
+      })
+      .catch(() => {
+        // 0015 çalıştırılmamışsa geçmiş boş kalır.
+      });
+  };
+
   useEffect(() => {
     purgeLegacyData();
     if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
@@ -276,6 +313,7 @@ export default function App() {
       refreshOffers(user.id);
       refreshAssignments();
       refreshReviews(user.id);
+      refreshSearchHistory(user.id);
     }
     // loadUserData / refreshConversations yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,6 +331,33 @@ export default function App() {
       // Realtime kullanılamıyorsa ekran geçişlerindeki yenileme yeterli.
     }
     return unsubscribe;
+  }, [inWorkerMode, user.id]);
+
+  // Yeni bildirim anında: zil sayacı/listesi ve ilgili listeler yenilenir (0015, Realtime).
+  // Başvuru ve iş kaydı değişiklikleri bildirim ürettiği için ayrı tablo aboneliği gerekmez.
+  // Oturum değişince (epoch) eski abonelikten gelen olay yok sayılır; ayrılırken kanal kapatılır.
+  useEffect(() => {
+    if (!inWorkerMode) return;
+    const userId = user.id;
+    const epoch = sessionEpoch.current;
+    let unsubscribe = () => {};
+    try {
+      unsubscribe = subscribeToNotifications(userId, (n) => {
+        if (sessionEpoch.current !== epoch) return;
+        refreshNotifications(userId);
+        if (n.type === "applications" || n.type === "work") {
+          loadUserData(userId, true);
+          refreshAssignments();
+        }
+        if (n.type === "invitation") refreshOffers(userId);
+        if (n.type === "review") refreshReviews(userId);
+      });
+    } catch {
+      // Realtime kullanılamıyorsa ekran geçişlerindeki yenileme yeterli.
+    }
+    return unsubscribe;
+    // Yenileme fonksiyonları yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inWorkerMode, user.id]);
 
   useEffect(() => {
@@ -356,6 +421,8 @@ export default function App() {
     setMyReviewsError(null);
     setMyReviewsLoading(true);
     setSearchHistory([]);
+    searchVersion.current += 1;
+    setDeviceLocation(null);
     setShowWallet(false);
     setShowModeratorPanel(false);
     touchData();
@@ -570,7 +637,7 @@ export default function App() {
         setApplications((prev) => [created, ...prev.filter((a) => a.id !== created.id)]);
       } catch (err) {
         if (!(err instanceof AlreadyAppliedError)) {
-          showToast("Başvuru gönderilemedi, tekrar deneyin", errorIcon);
+          showToast(applicationErrorMessage(err, "Başvuru gönderilemedi, tekrar deneyin"), errorIcon);
           return;
         }
         // Başka bir cihazdan başvurulmuş; listeyi eşitle.
@@ -639,8 +706,10 @@ export default function App() {
   const handleDeleteJob = async (jobId: number) => {
     try {
       await deleteJob(jobId);
-    } catch {
-      showToast("İlan silinemedi", errorIcon);
+    } catch (err) {
+      // 0013: iş/ödeme geçmişi olan ilan yönetici tarafından da silinemez; yayından kaldırılmalıdır.
+      const e = err as { code?: string; message?: string } | null;
+      showToast(e?.code === "22023" && e.message ? e.message : "İlan silinemedi", errorIcon);
       return;
     }
     touchData();
@@ -664,11 +733,67 @@ export default function App() {
     return true;
   };
 
-  const addSearchHistory = (q: string) => {
+  const queueSearchOp = (op: () => Promise<unknown>) => {
+    const next = searchOps.current.then(op, op);
+    searchOps.current = next.catch(() => undefined);
+    return next;
+  };
+
+  // Aynı arama (büyük/küçük harf ve boşluk farkı yok sayılır) üste taşınır; liste 15 ile sınırlı.
+  const addSearchHistory = (raw: string) => {
+    const query = raw.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (query.length < 2 || !user.id) return;
+    const userId = user.id;
+    const key = searchKey(query);
+    searchVersion.current += 1;
     setSearchHistory((prev) => {
-      const filtered = prev.filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"));
-      return [q, ...filtered].slice(0, 5);
+      const existing = prev.find((e) => searchKey(e.query) === key);
+      return [{ id: existing?.id ?? -Date.now(), query }, ...prev.filter((e) => searchKey(e.query) !== key)].slice(0, MAX_SEARCH_HISTORY);
     });
+    queueSearchOp(() => recordSearch(query))
+      .then(() => refreshSearchHistory(userId))
+      .catch(() => {
+        // Geçmiş yalnızca bu oturumda kalır.
+      });
+  };
+
+  const removeSearchEntry = (entry: SearchEntry) => {
+    if (!user.id) return;
+    const userId = user.id;
+    searchVersion.current += 1;
+    setSearchHistory((prev) => prev.filter((e) => searchKey(e.query) !== searchKey(entry.query)));
+    queueSearchOp(async () => {
+      // Geçici kayıt (id < 0) henüz sunucuda kesin id almamış olabilir: güncel listeden bulunur.
+      const id = entry.id > 0 ? entry.id : (await listSearchHistory(userId)).find((e) => searchKey(e.query) === searchKey(entry.query))?.id;
+      if (id) await deleteSearch(userId, id);
+    }).catch(() => {
+      showToast("Arama silinemedi", errorIcon);
+      refreshSearchHistory(userId);
+    });
+  };
+
+  // "Son aramaları sil": arayüz anında boşalır, kayıtlar veritabanından silinir.
+  const clearAllSearches = () => {
+    if (!user.id) return;
+    const userId = user.id;
+    searchVersion.current += 1;
+    setSearchHistory([]);
+    queueSearchOp(() => clearSearchHistory(userId)).catch(() => {
+      showToast("Son aramalar silinemedi", errorIcon);
+      refreshSearchHistory(userId);
+    });
+  };
+
+  const requestLocation = async () => {
+    if (locating) return;
+    setLocating(true);
+    try {
+      setDeviceLocation(await requestDeviceLocation());
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Konum alınamadı", errorIcon);
+    } finally {
+      setLocating(false);
+    }
   };
 
   const addToCalendar = (item: any) => {
@@ -699,14 +824,39 @@ export default function App() {
     if (await saveProfile({ showcasedBadgeIds: ids })) showToast("Rozet vitrini güncellendi", okIcon);
   };
 
+  // 0014: kayıtlı IBAN gerekir; çekim kaydedilir (simülasyon).
   const withdrawUserBalance = async (): Promise<boolean> => {
     try {
       await withdrawBalance();
       applyUser((prev) => ({ ...prev, balance: 0 }));
       return true;
-    } catch {
-      showToast("Para aktarılamadı", errorIcon);
+    } catch (err) {
+      showToast(payoutErrorMessage(err, "Para aktarılamadı"), errorIcon);
       return false;
+    }
+  };
+
+  // Yalnızca bekleyen başvuru geri çekilir; işverene bildirim gider (0014).
+  const withdrawMyApplication = async (app: Application) => {
+    if (withdrawingIds.has(app.id)) return;
+    const epoch = sessionEpoch.current;
+    setWithdrawingIds((prev) => new Set(prev).add(app.id));
+    try {
+      await withdrawApplication(app.id);
+      if (sessionEpoch.current !== epoch) return;
+      touchData();
+      setApplications((prev) => prev.filter((a) => a.id !== app.id));
+      showToast("Başvurun geri çekildi", <CheckCircle2 size={14} color="#FFFFFF" />);
+    } catch (err) {
+      if (sessionEpoch.current !== epoch) return;
+      showToast(applicationErrorMessage(err, "Başvuru geri çekilemedi, tekrar deneyin"), errorIcon);
+      if (user.id) loadUserData(user.id, true);
+    } finally {
+      setWithdrawingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(app.id);
+        return next;
+      });
     }
   };
 
@@ -826,7 +976,8 @@ export default function App() {
     }
     if (n.type === "applications" || n.type === "work") {
       refreshAssignments();
-      setApplicationsTab("pending");
+      // İş takibi ve kabul bildirimleri "Onaylanan", diğerleri "Bekleyen" sekmesini açar.
+      setApplicationsTab(n.type === "work" || n.title.includes("Kabul") ? "approved" : "pending");
       setScreen("applications");
     }
   };
@@ -875,6 +1026,13 @@ export default function App() {
             onQuickApply={submitJobApplication}
             searchHistory={searchHistory}
             onAddSearchHistory={addSearchHistory}
+            onRemoveSearch={removeSearchEntry}
+            onClearSearches={clearAllSearches}
+            userPoint={deviceLocation ?? geocodePlace(user.location)}
+            usingDeviceLocation={!!deviceLocation}
+            locating={locating}
+            onRequestLocation={requestLocation}
+            appliedJobIds={new Set(applications.map((a) => a.jobId))}
             onOpenModerator={() => setShowModeratorPanel(true)}
           />
         )}
@@ -884,6 +1042,8 @@ export default function App() {
             onBack={() => setScreen(jobBackScreen)}
             onApply={() => submitJobApplication(activeJob)}
             onMessage={() => messageEmployer(activeJob)}
+            applied={applications.some((a) => a.jobId === activeJob?.id)}
+            isOwnJob={!!activeJob?.ownerId && activeJob.ownerId === user.id}
           />
         )}
         {screen === "applicationSuccess" && (
@@ -958,6 +1118,8 @@ export default function App() {
             busyAssignmentIds={busyAssignmentIds}
             onCheckIn={checkInToWork}
             onCompleteWork={completeWork}
+            onWithdrawApplication={withdrawMyApplication}
+            withdrawingIds={withdrawingIds}
           />
         )}
         {screen === "profile" && (
@@ -1017,7 +1179,9 @@ export default function App() {
           />
         )}
         {screen === "settingsIdentity" && <IdentityVerificationScreen verified={!!user.verified} onBack={() => setScreen("settings")} />}
-        {screen === "settingsPayment" && <PaymentMethodsScreen onBack={() => setScreen("settings")} />}
+        {screen === "settingsPayment" && user.id && (
+          <PaymentMethodsScreen userId={user.id} defaultHolder={user.name} onBack={() => setScreen("settings")} showToast={showToast} />
+        )}
         {screen === "settingsLangNotif" && <LanguageNotificationScreen onBack={() => setScreen("settings")} />}
         {screen === "settingsSupport" && <SupportCenterScreen onBack={() => setScreen("settings")} />}
 
@@ -1026,6 +1190,10 @@ export default function App() {
             user={user}
             onClose={() => setShowWallet(false)}
             onWithdrawBalance={withdrawUserBalance}
+            onOpenPaymentMethods={() => {
+              setShowWallet(false);
+              setScreen("settingsPayment");
+            }}
             showToast={showToast}
             payouts={paidPayouts(assignments)}
             payoutsLoading={assignmentsLoading}

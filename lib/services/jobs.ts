@@ -1,8 +1,8 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/utils";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
-import type { JobRow } from "@/types/database";
-import type { Job, NewJob } from "@/types";
+import type { Database, JobRow } from "@/types/database";
+import type { Job, JobPatch, NewJob } from "@/types";
 
 const IMAGE_BUCKET = "job-images";
 
@@ -29,6 +29,11 @@ export function toJob(row: JobRow): Job {
     // 0005 öncesi şemada sütun yoktur; tüm ilanlar aktif sayılır.
     isActive: row.is_active ?? true,
     businessId: row.business_id ?? null,
+    startsAt: row.starts_at ?? null,
+    endsAt: row.ends_at ?? null,
+    capacity: row.capacity ?? 1,
+    latitude: row.latitude ?? null,
+    longitude: row.longitude ?? null,
   };
 }
 
@@ -46,6 +51,13 @@ export async function listJobs(): Promise<Job[]> {
     return fallback.data.map(toJob);
   }
   throw error;
+}
+
+// Tek ilan (RLS: aktif ilanlar herkese; pasifler sahibine, başvuranlara ve yöneticiye). Görünmüyorsa null.
+export async function getJob(id: number): Promise<Job | null> {
+  const { data, error } = await getSupabase().from("jobs").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data ? toJob(data) : null;
 }
 
 // İşverenin kendi ilanları (aktif ve pasif).
@@ -81,11 +93,52 @@ export async function createJob(job: NewJob): Promise<Job> {
       description: job.description,
       cover_image_url: job.coverImageUrl ?? null,
       gallery_urls: job.galleryUrls ?? [],
+      // 0015 sütunları yalnızca verildiyse gönderilir (eski şemada da ilan açılabilsin).
+      ...(job.startsAt !== undefined ? { starts_at: job.startsAt } : {}),
+      ...(job.endsAt !== undefined ? { ends_at: job.endsAt } : {}),
+      ...(job.capacity !== undefined ? { capacity: job.capacity } : {}),
     })
     .select("*")
     .single();
   if (error) throw error;
   return toJob(data);
+}
+
+// İlan düzenleme (RLS: yalnızca sahibi). Firma/kategori/konum işletmeden gelir; iş kaydı olan ilanda
+// ücret/tarih/saat, kontenjan ve yayına alma kuralları veritabanında denetlenir (0015).
+export async function updateJob(id: number, patch: JobPatch): Promise<Job> {
+  const row: Database["public"]["Tables"]["jobs"]["Update"] = {};
+  if (patch.title !== undefined) row.title = patch.title;
+  if (patch.description !== undefined) row.description = patch.description;
+  if (patch.pay !== undefined) row.pay = patch.pay;
+  if (patch.workType !== undefined) row.work_type = patch.workType;
+  if (patch.hours !== undefined) row.hours = patch.hours;
+  if (patch.date !== undefined) row.date_label = patch.date;
+  if (patch.difficulty !== undefined) row.difficulty = patch.difficulty;
+  if (patch.startsAt !== undefined) row.starts_at = patch.startsAt;
+  if (patch.endsAt !== undefined) row.ends_at = patch.endsAt;
+  if (patch.capacity !== undefined) row.capacity = patch.capacity;
+  if (patch.isActive !== undefined) row.is_active = patch.isActive;
+  const { data, error } = await getSupabase().from("jobs").update(row).eq("id", id).select("*");
+  if (error) throw error;
+  if (data.length === 0) throw new Error("İlan güncellenemedi (bulunamadı veya yetki yok).");
+  return toJob(data[0]);
+}
+
+// Çalışma tarihi geçmiş mi (0015)? Zaman damgası yoksa (eski ilanlar) geçmemiş sayılır.
+export function isJobExpired(job: Pick<Job, "startsAt" | "endsAt">, now = Date.now()): boolean {
+  const end = job.endsAt ? Date.parse(job.endsAt) : job.startsAt ? Date.parse(job.startsAt) + 12 * 3600_000 : NaN;
+  return Number.isFinite(end) && end < now;
+}
+
+// Veritabanı doğrulama mesajları (22023) olduğu gibi gösterilir.
+export function jobErrorMessage(error: unknown, fallback: string): string {
+  if (isSchemaOutdatedError(error)) return "Bu işlem için 0015 migration'ı gerekli";
+  const e = error as { code?: string; message?: string } | null;
+  if (e?.code === "22023" && e.message) return e.message;
+  if (e?.code === "23514") return "Bilgileri kontrol et: bitiş saati başlangıçtan sonra, kontenjan 1–100 olmalı.";
+  if (e?.code === "42501") return "Bu ilanı düzenleme yetkin yok.";
+  return fallback;
 }
 
 // RLS yetkisiz güncellemeyi hata vermeden 0 satıra indirger; bu yüzden dönen satır kontrol edilir.

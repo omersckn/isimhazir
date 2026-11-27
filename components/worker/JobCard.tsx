@@ -1,5 +1,6 @@
-import { MapPin, Star, ChevronRight, Heart, Zap } from "lucide-react";
+import { MapPin, Star, ChevronRight, Heart, Zap, CheckCircle2, Navigation, Users } from "lucide-react";
 import { COLORS } from "@/lib/theme";
+import { formatDistance } from "@/lib/geo";
 import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
 
 export function JobCard({
@@ -8,14 +9,20 @@ export function JobCard({
   onToggleFavorite,
   onOpen,
   onQuickApply,
+  applied = false,
 }: {
   job: any;
+  // Bu ilana başvurulmuş mu (kart rozetinde ve hızlı başvuruda kullanılır).
+  applied?: boolean;
   isFavorite: boolean;
   onToggleFavorite: (id: number) => void;
   onOpen: () => void;
   onQuickApply?: (job: any) => void;
 }) {
-  const matchScore = 80 + (job.id % 18);
+  // Gerçek mesafe (0015); bilinmiyorsa -1 gelir ve gösterilmez. (Önceki "%X Uyumlu" etiketi uydurmaydı.)
+  // distanceComputed: ana ekranda kullanıcının konumundan hesaplandı (veritabanındaki distance_km sabit 0'dır).
+  const distance = job.distanceComputed === true && typeof job.distanceKm === "number" ? job.distanceKm : null;
+  const capacity = typeof job.capacity === "number" && job.capacity > 1 ? job.capacity : null;
 
   return (
     <div className="relative w-full rounded-2xl p-4 mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
@@ -40,11 +47,31 @@ export function JobCard({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {applied && (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: "rgba(16,185,129,0.15)" }}>
+              <CheckCircle2 size={10} color={COLORS.success} />
+              <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 10, color: COLORS.success }}>Başvuruldu</span>
+            </span>
+          )}
+          {isFavorite && (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.1)" }}>
+              <Heart size={10} color="#EF4444" fill="#EF4444" />
+              <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 10, color: "#EF4444" }}>Kaydedildi</span>
+            </span>
+          )}
           {job.difficulty && <DifficultyBadge level={job.difficulty} />}
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: "rgba(16,185,129,0.12)" }}>
-            <Zap size={10} color={COLORS.success} fill={COLORS.success} />
-            <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 10, color: COLORS.success }}>%{matchScore} Uyumlu</span>
-          </div>
+          {distance !== null && (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: "rgba(37,99,235,0.1)" }}>
+              <Navigation size={10} color={COLORS.primary} />
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 10, color: COLORS.primary }}>{formatDistance(distance)}</span>
+            </span>
+          )}
+          {capacity !== null && (
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full" style={{ background: COLORS.bg }}>
+              <Users size={10} color={COLORS.muted} />
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 10, color: COLORS.muted }}>{capacity} kişi</span>
+            </span>
+          )}
         </div>
 
         <div className="flex items-center justify-between mt-1">
@@ -57,7 +84,11 @@ export function JobCard({
       </button>
 
       <div className="flex items-center justify-between mt-2 pt-2" style={{ borderTop: `1px solid ${COLORS.border}` }}>
-        {onQuickApply ? (
+        {applied ? (
+          <span className="flex items-center gap-1 px-2.5 py-1.5" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.success }}>
+            <CheckCircle2 size={12} /> Başvurun iletildi
+          </span>
+        ) : onQuickApply ? (
           <button
             onClick={(e) => {
               e.stopPropagation();

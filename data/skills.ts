@@ -17,7 +17,6 @@ export const SKILL_POOL = [
   "Sistem Yönetimi",
   "Moderatörlük",
 ];
-export const LANGUAGE_SKILLS = [
-  { label: "Türkçe", level: "Ana Dil" },
-  { label: "İngilizce", level: "Orta Düzey - Müşteri Karşılama" },
-];
+// Yetenek havuzundaki dil becerileri: profilde "Dil Becerileri" altında ayrı gösterilir
+// (herkese aynı sabit liste yerine kullanıcının kendi seçtikleri).
+export const LANGUAGE_SKILL_NAMES = ["İngilizce"];
