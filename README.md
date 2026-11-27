@@ -6,7 +6,10 @@ Next.js ile yazılmış iş bulma uygulaması prototipi. Kimlik doğrulama, prof
 
 1. [supabase.com](https://supabase.com) üzerinde bir proje oluşturun.
 2. Panoda **SQL Editor** içinde `supabase/migrations/` altındaki dosyaları **sırayla** çalıştırın.
-   Örnek ilanlar isterseniz ardından `supabase/seed.sql` dosyasını da çalıştırın (tablo boşsa ekler).
+   Uygulama örnek veri içermez; ilanlar işveren hesaplarından gelir. Eski kurulumlarda kalan sahipsiz örnek
+   ilanları temizlemek için `supabase/manual/cleanup_sample_jobs.sql` dosyasına bakın (otomatik çalışmaz).
+   Uçtan uca test için 10 işçi + 10 işveren hesabı: `supabase/manual/seed_test_20_accounts.sql`
+   (yalnızca test projesinde; geri almak için `cleanup_test_accounts.sql`).
 3. **Authentication > URL Configuration** bölümünde Site URL ve Redirect URLs alanlarına uygulamanın adreslerini ekleyin
    (ör. `http://localhost:3000` ve canlı adres).
 4. `.env.example` dosyasını `.env.local` adıyla kopyalayıp proje URL'sini ve publishable anahtarı yazın.
@@ -55,7 +58,9 @@ Yetki kontrolü veritabanında yapılır. Arayüzdeki `role === "admin"` kontrol
 - [ ] İlan düzenleme formu (RLS hazır)
 - [ ] Bildirim ve başvurular için Realtime (şu an ekran değişiminde yenilenir)
 - [x] Kaydedilen ilanlar (`0004`, `saved_jobs`)
-- [ ] Puanlar ve arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)
+- [x] İşveren başına tek işletme profili (açıklama, logo, kapak, galeri); ilanlar otomatik olarak bu işletmeye bağlanır (`0012`, `businesses`)
+- [x] İşçi ↔ işveren karşılıklı kalıcı puan ve yorumlar; profillerde ve ilan detayında tüm değerlendirmeler (`0012`, `reviews`)
+- [ ] Arama geçmişinin kalıcı hâle getirilmesi (şu an yalnızca oturum içinde)
 - [x] İşçi–işveren mesajlaşması, okundu bilgisi ve Realtime (`0007`, `conversations` / `messages`)
 - [x] İşçi havuzu: unvan/konum alanları, tek görünürlük kuralı, yöneticinin isteğe bağlı havuzda görünmesi (`0008`)
 - [x] Cüzdan işlem geçmişi: ödenmiş gerçek iş kayıtları (`0011`, `job_assignments`)

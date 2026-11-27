@@ -3,7 +3,7 @@
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
-import type { AccountType, AppNotification, Application, Conversation, Job, JobAssignment, JobOffer, JobRating, NewJob, ProfilePatch, ToastState, UserProfile } from "@/types";
+import type { AccountType, AppNotification, Application, Conversation, Job, JobAssignment, JobOffer, JobRating, NewJob, ProfilePatch, Review, ToastState, UserProfile } from "@/types";
 import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
@@ -12,12 +12,12 @@ import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
 import { AlreadyAppliedError, applyToJob, listMyApplications } from "@/lib/services/applications";
 import { listMyNotifications, markNotificationsRead, sendSystemNotification } from "@/lib/services/notifications";
 import { listSavedJobIds, saveJob, unsaveJob } from "@/lib/services/savedJobs";
-import { acceptInvitation, declineInvitation, listMyInvitations } from "@/lib/services/invitations";
-import { assignmentErrorMessage, listMyAssignments, paidPayouts, workerCheckIn, workerCompleteWork } from "@/lib/services/assignments";
+import { acceptInvitation, declineInvitation, invitationErrorMessage, listMyInvitations } from "@/lib/services/invitations";
+import { assignmentErrorMessage, completedAssignments, listMyAssignments, paidPayouts, workerCheckIn, workerCompleteWork } from "@/lib/services/assignments";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
+import { listMyGivenReviews, listReviewsFor, reviewErrorMessage, submitReview } from "@/lib/services/reviews";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
 import { resizeImage } from "@/lib/utils";
-import { PAST_JOBS } from "@/data/jobs";
 import { ModeratorPanelModal } from "@/components/admin/ModeratorPanelModal";
 import { EmployerDashboard } from "@/components/employer/EmployerDashboard";
 import { LoginScreen } from "@/components/auth/LoginScreen";
@@ -99,7 +99,13 @@ export default function App() {
   const [busyAssignmentIds, setBusyAssignmentIds] = useState<Set<number>>(new Set());
   const [assignmentsLoading, setAssignmentsLoading] = useState(true);
   const assignmentsVersion = useRef(0);
+  // Verilen değerlendirmeler (0012); anahtar: iş kaydı id'si.
   const [jobRatings, setJobRatings] = useState<Record<number, JobRating>>({});
+  // İşçinin aldığı değerlendirmeler (profil ekranı).
+  const [myReviews, setMyReviews] = useState<Review[]>([]);
+  const [myReviewsLoading, setMyReviewsLoading] = useState(true);
+  const [myReviewsError, setMyReviewsError] = useState<string | null>(null);
+  const reviewsVersion = useRef(0);
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   // Oturum açıldıktan sonraki ilk yükleme bitene kadar true.
   const [dataLoading, setDataLoading] = useState(true);
@@ -233,6 +239,30 @@ export default function App() {
       });
   };
 
+  // Değerlendirmeler ayrı yüklenir; 0012 çalıştırılmamışsa yalnızca değerlendirme alanları etkilenir.
+  const refreshReviews = (userId: string) => {
+    const version = ++reviewsVersion.current;
+    listMyGivenReviews(userId)
+      .then((given) => {
+        if (reviewsVersion.current === version) setJobRatings(given);
+      })
+      .catch(() => {
+        // Eldeki veriyle devam edilir.
+      });
+    listReviewsFor(userId)
+      .then((received) => {
+        if (reviewsVersion.current !== version) return;
+        setMyReviews(received);
+        setMyReviewsError(null);
+      })
+      .catch((err) => {
+        if (reviewsVersion.current === version) setMyReviewsError(reviewErrorMessage(err, "Değerlendirmeler yüklenemedi"));
+      })
+      .finally(() => {
+        if (reviewsVersion.current === version) setMyReviewsLoading(false);
+      });
+  };
+
   useEffect(() => {
     purgeLegacyData();
     if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
@@ -245,6 +275,7 @@ export default function App() {
       refreshConversations(user.id);
       refreshOffers(user.id);
       refreshAssignments();
+      refreshReviews(user.id);
     }
     // loadUserData / refreshConversations yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -320,6 +351,10 @@ export default function App() {
     setConversationsLoading(true);
     setFavorites({});
     setJobRatings({});
+    reviewsVersion.current += 1;
+    setMyReviews([]);
+    setMyReviewsError(null);
+    setMyReviewsLoading(true);
     setSearchHistory([]);
     setShowWallet(false);
     setShowModeratorPanel(false);
@@ -388,17 +423,7 @@ export default function App() {
       showToast("Teklif kabul edildi, başvurun iletildi", okIcon);
     } catch (err) {
       if (sessionEpoch.current !== epoch) return;
-      const e = err as { code?: string; message?: string } | null;
-      showToast(
-        isSchemaOutdatedError(err)
-          ? "Bu işlem için 0009 migration'ı gerekli"
-          : e?.code === "22023" && e.message
-            ? e.message
-            : e?.code === "42501"
-              ? "Bu ilana başvuru yapılamıyor"
-              : "Teklif kabul edilemedi, tekrar deneyin",
-        errorIcon,
-      );
+      showToast(invitationErrorMessage(err, "accept"), errorIcon);
       refreshOffers(userId);
     } finally {
       setOfferBusy(offer.id, false);
@@ -626,9 +651,17 @@ export default function App() {
     showToast("İlan silindi", <Trash2 size={14} color="#FFFFFF" />);
   };
 
-  const rateJob = (jobId: number, data: JobRating) => {
-    setJobRatings((prev) => ({ ...prev, [jobId]: data }));
-    showToast("Değerlendirmeniz kaydedildi", <Star size={14} color="#FFFFFF" fill="#FFFFFF" />);
+  // assignmentId: Geçmiş İşlerim'deki iş kaydı. Değerlendirme işverenin profilinde kalıcı olarak görünür.
+  const rateJob = async (assignmentId: number, data: JobRating): Promise<boolean> => {
+    try {
+      await submitReview(assignmentId, data.rating, data.review);
+    } catch (err) {
+      showToast(reviewErrorMessage(err, "Değerlendirme kaydedilemedi"), errorIcon);
+      return false;
+    }
+    setJobRatings((prev) => ({ ...prev, [assignmentId]: data }));
+    showToast("Değerlendirmen kaydedildi", <Star size={14} color="#FFFFFF" fill="#FFFFFF" />);
+    return true;
   };
 
   const addSearchHistory = (q: string) => {
@@ -753,7 +786,11 @@ export default function App() {
     if (key === "jobs") setScreen("applications");
     if (key === "chat") setScreen("messages");
     if (key === "alerts") setScreen("notifications");
-    if (key === "profile") setScreen("profile");
+    if (key === "profile") {
+      // Yeni gelen değerlendirmeler profil açılırken yenilenir.
+      if (user.id) refreshReviews(user.id);
+      setScreen("profile");
+    }
   };
 
   const openSettingsItem = (key: string) => {
@@ -780,6 +817,11 @@ export default function App() {
       if (user.id) refreshOffers(user.id);
       setApplicationsTab("offers");
       setScreen("applications");
+      return;
+    }
+    if (n.type === "review") {
+      if (user.id) refreshReviews(user.id);
+      setScreen("profile");
       return;
     }
     if (n.type === "applications" || n.type === "work") {
@@ -902,7 +944,6 @@ export default function App() {
             onOpenJob={(job: Job) => openJob(job, "applications")}
             onQuickApply={submitJobApplication}
             onAddToCalendar={addToCalendar}
-            isNewUser={isNewUser}
             tab={applicationsTab}
             onTabChange={setApplicationsTab}
             offers={offers}
@@ -913,6 +954,7 @@ export default function App() {
             onAcceptOffer={acceptOffer}
             onDeclineOffer={declineOffer}
             assignments={assignments}
+            assignmentsLoading={assignmentsLoading}
             busyAssignmentIds={busyAssignmentIds}
             onCheckIn={checkInToWork}
             onCompleteWork={completeWork}
@@ -934,7 +976,10 @@ export default function App() {
               refreshAssignments();
               setShowWallet(true);
             }}
-            completedJobsCount={isNewUser ? 0 : PAST_JOBS.length}
+            completedJobsCount={completedAssignments(assignments).length}
+            reviews={myReviews}
+            reviewsLoading={myReviewsLoading}
+            reviewsError={myReviewsError}
             showcasedBadgeIds={showcasedBadgeIds}
             onUpdateShowcase={updateShowcaseIds}
             onOpenModerator={() => setShowModeratorPanel(true)}

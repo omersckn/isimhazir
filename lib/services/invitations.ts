@@ -2,6 +2,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { CATEGORY_SKILLS } from "@/data/categories";
 import { formatDayLabel } from "@/lib/utils";
 import { toJob } from "@/lib/services/jobs";
+import { isSchemaOutdatedError } from "@/lib/services/errors";
 import type { InvitationStatus, JobInvitationRow, JobRow, PublicWorkerRow } from "@/types/database";
 import type { JobOffer, PublicWorker } from "@/types";
 
@@ -60,6 +61,41 @@ export async function listActiveWorkers(category: string | null = null): Promise
 }
 
 export class AlreadyInvitedError extends Error {}
+
+// Davet gönderme/kabul hatalarını kullanıcıya gerçek nedeniyle gösterir. Önceden yalnızca birkaç kod
+// ayrıştırılıyordu; P0002 (davet bulunamadı/geri çekildi), tetikleyicinin 22023 mesajları, kontrol
+// ihlalleri ve bağlantı hataları "tekrar deneyin" mesajının arkasında kayboluyordu.
+export function invitationErrorMessage(error: unknown, action: "send" | "accept"): string {
+  const e = error as { code?: string; message?: string; details?: string; hint?: string } | null;
+  // Tanılama için ham hata konsola yazılır (kod, mesaj, ayrıntı).
+  console.error(`[davet:${action}]`, e?.code ?? "kodsuz", e?.message, e?.details ?? "", e?.hint ?? "");
+  if (isSchemaOutdatedError(error)) {
+    return action === "accept" ? "Bu işlem için 0009 migration'ı gerekli" : "Veritabanı güncel değil: 0005–0009 migration'larını çalıştırın";
+  }
+  switch (e?.code) {
+    // Sunucu fonksiyonu/tetikleyicisinin anlamlı mesajları (ör. "İlan artık yayında değil", "Teklif bulunamadı",
+    // "Davet yalnızca işçi hesaplarına gönderilebilir") olduğu gibi gösterilir.
+    case "22023":
+    case "P0002":
+      if (e.message) return e.message;
+      break;
+    case "23505":
+      return action === "send" ? "Bu işçi bu ilana zaten davet edilmiş" : "Bu ilana zaten başvurmuşsun";
+    case "23514":
+      return action === "send" ? "Kendi hesabına davet gönderemezsin" : "Teklif geçersiz";
+    case "23503":
+      return "İlan veya hesap artık mevcut değil; listeyi yenile";
+    case "42501":
+      return action === "send"
+        ? "Davet yalnızca işveren hesabından ve kendi aktif ilanın için gönderilebilir"
+        : "Bu ilana başvuru yapılamıyor (ilan yayında değil, kendi ilanın veya hesabın işveren hesabı)";
+    case "PGRST301":
+    case "PGRST302":
+      return "Oturumun sona ermiş; çıkış yapıp tekrar giriş yap";
+  }
+  if (!e?.code && /fetch|network|failed/i.test(e?.message ?? "")) return "Bağlantı kurulamadı; internetini kontrol edip tekrar dene";
+  return action === "send" ? "Davet gönderilemedi, tekrar deneyin" : "Teklif kabul edilemedi, tekrar deneyin";
+}
 
 // RLS: yalnızca kendi aktif ilanı için. İşçiye bildirim veritabanı tetikleyicisiyle gider (0005).
 export async function sendJobInvitation(input: { jobId: number; workerId: string; message: string }): Promise<void> {

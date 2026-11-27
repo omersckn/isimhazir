@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Briefcase, Star, Heart, CalendarPlus, Mail } from "lucide-react";
 import type { Application, JobAssignment, JobOffer } from "@/types";
 import { COLORS } from "@/lib/theme";
-import { PAST_JOBS } from "@/data/jobs";
+import { completedAssignments } from "@/lib/services/assignments";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { JobCard } from "@/components/worker/JobCard";
@@ -24,7 +24,6 @@ export function ApplicationsScreen({
   onOpenJob,
   onQuickApply,
   onAddToCalendar,
-  isNewUser,
   // Sekme üst bileşende tutulur: bildirimden "Gelen Teklifler"e gelinebilsin, ilan detayından dönünce korunsun.
   tab,
   onTabChange: setTab,
@@ -37,6 +36,7 @@ export function ApplicationsScreen({
   onDeclineOffer,
   // Onaylanan işlerin anlaşma sonrası takibi (0011).
   assignments = [],
+  assignmentsLoading = false,
   busyAssignmentIds,
   onCheckIn,
   onCompleteWork,
@@ -45,7 +45,14 @@ export function ApplicationsScreen({
   const pendingOfferCount = (offers as JobOffer[]).filter((o) => o.status === "pending" && o.job?.isActive).length;
   const appliedJobIds = new Set<number>((applications as Application[]).map((a) => a.jobId));
   const [ratingTarget, setRatingTarget] = useState<any>(null);
-  const list: any[] = tab === "pending" ? applications : isNewUser ? [] : PAST_JOBS;
+  // Geçmiş işler gerçek iş kayıtlarından (job_assignments) gelir; değerlendirme anahtarı iş kaydının id'sidir.
+  const history = completedAssignments(assignments as JobAssignment[]).map((a) => ({
+    id: a.id,
+    title: a.jobTitle,
+    company: a.jobCompany,
+    date: a.jobDate,
+  }));
+  const list: any[] = tab === "pending" ? applications : history;
   const savedJobs = jobs.filter((j: any) => favorites[j.id]);
 
   return (
@@ -139,6 +146,13 @@ export function ApplicationsScreen({
             ))}
             </div>
           )
+        ) : tab === "history" && assignmentsLoading && list.length === 0 ? (
+          <div className="flex flex-col gap-3" role="status" aria-busy="true">
+            <span className="sr-only">Geçmiş işler yükleniyor…</span>
+            {[0, 1].map((i) => (
+              <div key={i} className="h-24 rounded-2xl border motion-safe:animate-pulse" style={{ background: COLORS.white, borderColor: COLORS.border }} />
+            ))}
+          </div>
         ) : list.length === 0 ? (
           <div className="flex flex-col items-center text-center mt-8 px-4">
             <div className="w-14 h-14 rounded-full flex items-center justify-center mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
@@ -189,7 +203,14 @@ export function ApplicationsScreen({
                   <div className="flex items-center gap-1.5 mt-2 pt-2" style={{ borderTop: `1px solid ${COLORS.border}` }}>
                     <Star size={14} color={COLORS.accent} fill={COLORS.accent} />
                     <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>{jobRatings[item.id].rating}.0</span>
-                    <span style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.textLight }}>verdiğiniz puan</span>
+                    <span style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.textLight }}>verdiğin puan</span>
+                    <button
+                      onClick={() => setRatingTarget(item)}
+                      className="ml-auto cursor-pointer"
+                      style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.primary }}
+                    >
+                      Düzenle
+                    </button>
                   </div>
                 ) : (
                   <button
@@ -212,9 +233,11 @@ export function ApplicationsScreen({
         <RatingModal
           job={ratingTarget}
           onClose={() => setRatingTarget(null)}
-          onSubmit={(stars: number, review: string) => {
-            onRateJob(ratingTarget.id, { rating: stars, review });
-            setRatingTarget(null);
+          title={`${ratingTarget.company} işletmesini değerlendir`}
+          subtitle={ratingTarget.title}
+          initial={jobRatings[ratingTarget.id]}
+          onSubmit={async (stars: number, review: string) => {
+            if (await onRateJob(ratingTarget.id, { rating: stars, review })) setRatingTarget(null);
           }}
         />
       )}

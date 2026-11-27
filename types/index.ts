@@ -1,8 +1,8 @@
 import type React from "react";
 import { ALL_BADGES } from "@/data/badges";
-import type { AccountType, CardBrand, InvitationStatus, PayoutStatus } from "@/types/database";
+import type { AccountType, CardBrand, InvitationStatus, PayoutStatus, ReviewerRole } from "@/types/database";
 
-export type { AccountType, CardBrand, InvitationStatus, PayoutStatus };
+export type { AccountType, CardBrand, InvitationStatus, PayoutStatus, ReviewerRole };
 
 export type ToastState = { message: string; icon: React.ReactNode } | null;
 
@@ -52,9 +52,11 @@ export interface Job {
   coverImageUrl: string | null;
   galleryUrls: string[];
   isActive: boolean;
+  // İlanın bağlı olduğu işletme (0012); yönetici/örnek ilanlarda null.
+  businessId: number | null;
 }
 
-export type NewJob = Omit<Job, "id" | "ownerId" | "isActive" | "coverImageUrl" | "galleryUrls"> & {
+export type NewJob = Omit<Job, "id" | "ownerId" | "isActive" | "coverImageUrl" | "galleryUrls" | "businessId"> & {
   coverImageUrl?: string | null;
   galleryUrls?: string[];
 };
@@ -195,6 +197,42 @@ export interface PaymentCard {
   holderName: string;
   expMonth: number;
   expYear: number;
+}
+
+// İşverenin tek işletmesi/mekânı (0012). İlanlar firma adı, sektör ve konumu buradan alır.
+export interface Business {
+  id: number;
+  ownerId: string;
+  name: string;
+  // Serbest işletme türü: "Kafe", "Depo / Lojistik" vb.
+  businessType: string;
+  // Sektör/tema: ilan kategorilerinden biri (data/categories.ts).
+  category: string;
+  location: string;
+  address: string;
+  description: string;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  galleryUrls: string[];
+}
+
+export type BusinessInput = Omit<Business, "id" | "ownerId">;
+
+// Tamamlanan iş üzerinden karşılıklı puan ve yorum (0012).
+export interface Review {
+  id: number;
+  assignmentId: number | null;
+  reviewerId: string;
+  // İşveren yorumlarında işletme adı/logosu.
+  reviewerName: string;
+  reviewerAvatar: string | null;
+  reviewerRole: ReviewerRole;
+  rating: number;
+  comment: string;
+  jobTitle: string;
+  jobCompany: string;
+  createdAt: string;
+  edited: boolean;
 }
 
 export type BadgeView = (typeof ALL_BADGES)[number] & { unlocked: boolean };

@@ -1,10 +1,12 @@
 import type React from "react";
-import { BadgeCheck, Award, Briefcase, CalendarDays, MapPin, Sparkle } from "lucide-react";
+import { BadgeCheck, Award, Briefcase, CalendarDays, MapPin, Sparkle, Star } from "lucide-react";
 import type { PublicWorker } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { ALL_BADGES } from "@/data/badges";
 import { Avatar } from "@/components/ui/Avatar";
 import { BottomSheet, Chip, font } from "@/components/employer/ui";
+import { ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
+import { formatRating, summarizeReviews } from "@/lib/services/reviews";
 
 function Stat({ icon: Icon, value, label, color }: { icon: React.ElementType; value: string; label: string; color: string }) {
   return (
@@ -69,6 +71,9 @@ export function WorkerProfileModal({
   const experienceEntries = Object.entries(worker.experience).sort((a, b) => b[1] - a[1]);
   const badges = showcasedBadges(worker);
   const since = memberSinceLabel(worker.memberSince);
+  // Daha önce çalıştığı işverenlerin verdiği tüm puan ve yorumlar (0012).
+  const { reviews, loading: reviewsLoading, error: reviewsError } = useReviewsFor(worker.id);
+  const summary = summarizeReviews(reviews);
 
   return (
     <BottomSheet title="İşçi Profili" subtitle={context} onClose={onClose} footer={actions} height="88%">
@@ -102,6 +107,12 @@ export function WorkerProfileModal({
 
       <div className="flex gap-2 mt-4">
         <Stat icon={Briefcase} value={String(worker.completedJobs)} label="Onaylı İş" color={COLORS.primary} />
+        <Stat
+          icon={Star}
+          value={reviewsLoading ? "…" : summary.count ? formatRating(summary.average) : "–"}
+          label={summary.count ? `${summary.count} yorum` : "Puan"}
+          color={COLORS.accent}
+        />
         <Stat icon={Award} value={String(worker.badgeCount)} label="Rozet" color={COLORS.accent} />
         {fitScore !== undefined && <Stat icon={Sparkle} value={`%${fitScore}`} label="Uygunluk" color={COLORS.success} />}
       </div>
@@ -141,6 +152,16 @@ export function WorkerProfileModal({
             ))}
           </div>
         )}
+      </div>
+
+      <div className="mt-4">
+        <div style={{ ...font(600, 13), marginBottom: 6 }}>Değerlendirmeler</div>
+        <ReviewList
+          reviews={reviews}
+          loading={reviewsLoading}
+          error={reviewsError}
+          emptyText="Bu çalışan henüz platformda değerlendirilmedi."
+        />
       </div>
 
       {badges.length > 0 && (

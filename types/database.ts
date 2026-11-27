@@ -43,7 +43,56 @@ export type JobRow = {
   cover_image_url: string | null;
   gallery_urls: string[];
   is_active: boolean;
+  // 0012 öncesi veritabanlarında bulunmayabilir.
+  business_id?: number | null;
   created_at: string;
+};
+
+export type BusinessRow = {
+  id: number;
+  owner_id: string;
+  name: string;
+  business_type: string;
+  category: string;
+  location: string;
+  address: string;
+  description: string;
+  logo_url: string | null;
+  cover_url: string | null;
+  gallery_urls: string[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type ReviewerRole = "worker" | "employer";
+
+export type ReviewRow = {
+  id: number;
+  assignment_id: number | null;
+  reviewer_id: string;
+  reviewee_id: string;
+  reviewer_role: ReviewerRole;
+  rating: number;
+  comment: string;
+  job_title: string;
+  job_company: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ReviewListRow = {
+  id: number;
+  assignment_id: number | null;
+  reviewer_id: string;
+  reviewer_name: string;
+  reviewer_avatar: string | null;
+  reviewer_role: ReviewerRole;
+  rating: number;
+  comment: string;
+  job_title: string;
+  job_company: string;
+  created_at: string;
+  updated_at: string;
 };
 
 export type ApplicationRow = {
@@ -274,6 +323,21 @@ export type Database = {
           },
         ];
       };
+      businesses: {
+        Row: BusinessRow;
+        // owner_id veritabanında auth.uid() ile dolar.
+        Insert: Pick<BusinessRow, "name" | "category" | "location"> &
+          Partial<Pick<BusinessRow, "business_type" | "address" | "description" | "logo_url" | "cover_url" | "gallery_urls">>;
+        Update: Partial<Pick<BusinessRow, "name" | "business_type" | "category" | "location" | "address" | "description" | "logo_url" | "cover_url" | "gallery_urls">>;
+        Relationships: [];
+      };
+      reviews: {
+        Row: ReviewRow;
+        // Yazma yalnızca submit_review fonksiyonuyla.
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       payment_cards: {
         Row: PaymentCardRow;
         // Kart numarasının tamamı ve CVV hiçbir zaman gönderilmez.
@@ -311,6 +375,8 @@ export type Database = {
       employer_report_issue: { Args: { p_assignment_id: number; p_note: string }; Returns: undefined };
       employer_send_payout: { Args: { p_assignment_id: number; p_card_id: number }; Returns: string };
       list_my_conversations: { Args: { p_conversation_id?: number }; Returns: ConversationSummaryRow[] };
+      submit_review: { Args: { p_assignment_id: number; p_rating: number; p_comment?: string }; Returns: number };
+      list_reviews: { Args: { p_user_id: string }; Returns: ReviewListRow[] };
     };
   };
 };

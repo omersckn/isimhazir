@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AlertTriangle, BadgeCheck, CheckCircle2, CreditCard, Hourglass, KeyRound, Loader2, Lock, ThumbsUp, UserCheck } from "lucide-react";
-import type { JobAssignment } from "@/types";
+import { AlertTriangle, BadgeCheck, CheckCircle2, CreditCard, Hourglass, KeyRound, Loader2, Lock, Star, ThumbsUp, UserCheck } from "lucide-react";
+import type { JobAssignment, JobRating } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { formatAmount } from "@/lib/services/assignments";
 import { fieldStyle } from "@/components/settings/styles";
@@ -16,6 +16,11 @@ export function payoutLockReason(a: JobAssignment): string | null {
   return "Kilitli: iş bitince “Düzgün Çalıştı / İşi Onayla” ile işi onaylamalısın.";
 }
 
+// İş bitip onaylandıktan (veya sorun bildirildikten) sonra taraflar birbirini puanlayabilir (0012).
+export function canReview(a: JobAssignment): boolean {
+  return !!a.checkInVerifiedAt && (a.payoutStatus === "ready_to_pay" || a.payoutStatus === "paid" || a.payoutStatus === "disputed");
+}
+
 // İşveren: onaylanan başvurunun anlaşma sonrası takibi (Başvurular kartının içinde).
 export function AssignmentPanel({
   assignment: a,
@@ -24,8 +29,13 @@ export function AssignmentPanel({
   onApprove,
   onReportIssue,
   onOpenPayout,
+  review,
+  onRate,
 }: {
   assignment: JobAssignment;
+  // İşverenin bu iş için işçiye verdiği puan (varsa).
+  review?: JobRating;
+  onRate?: () => void;
   busy: boolean;
   onConfirmCheckIn: () => void;
   onApprove: () => void;
@@ -125,6 +135,19 @@ export function AssignmentPanel({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Değerlendirme */}
+      {onRate && canReview(a) && (
+        <div className="rounded-xl p-3 border flex items-center gap-2" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+          <Star size={15} color={COLORS.accent} fill={review ? COLORS.accent : "none"} className="flex-shrink-0" />
+          <div className="flex-1 min-w-0" style={{ ...font(500, 11, review ? COLORS.secondary : COLORS.muted), lineHeight: 1.5 }}>
+            {review ? `${a.workerName.split(" ")[0]} için ${review.rating}/5 verdin${review.review ? ` · “${review.review}”` : ""}` : `${a.workerName.split(" ")[0]} nasıl çalıştı? Puanın profilinde görünür.`}
+          </div>
+          <button onClick={onRate} className="flex-shrink-0 cursor-pointer" style={font(600, 11, COLORS.primary)}>
+            {review ? "Düzenle" : "Değerlendir"}
+          </button>
         </div>
       )}
 

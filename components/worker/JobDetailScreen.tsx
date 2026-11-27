@@ -1,5 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, X } from "lucide-react";
+import type { Business } from "@/types";
+import { getBusinessByOwner } from "@/lib/services/businesses";
+import { formatRating, summarizeReviews } from "@/lib/services/reviews";
+import { ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
+import { BusinessHeader } from "@/components/employer/EmployerProfileTab";
 import { COLORS } from "@/lib/theme";
 import { parsePay } from "@/lib/utils";
 import { AVG_MARKET_PAY } from "@/data/jobs";
@@ -8,6 +13,27 @@ import { StatusBar } from "@/components/ui/StatusBar";
 
 export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  // İlanın bağlı olduğu işletme ve işverenin çalışanlardan aldığı değerlendirmeler (0012).
+  const ownerId: string | null = job.ownerId ?? null;
+  const [business, setBusiness] = useState<{ ownerId: string; value: Business | null } | null>(null);
+  const { reviews, loading: reviewsLoading, error: reviewsError } = useReviewsFor(ownerId);
+  const summary = summarizeReviews(reviews);
+  const currentBusiness = business && business.ownerId === ownerId ? business.value : null;
+
+  useEffect(() => {
+    if (!ownerId) return;
+    let cancelled = false;
+    getBusinessByOwner(ownerId)
+      .then((value) => {
+        if (!cancelled) setBusiness({ ownerId, value });
+      })
+      .catch(() => {
+        // İşletme bölümü gösterilmez.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ownerId]);
   const gallery: string[] = Array.isArray(job.galleryUrls) ? job.galleryUrls : [];
   const payVal = parsePay(job.pay);
   const payDiff = Math.round(((payVal - AVG_MARKET_PAY) / AVG_MARKET_PAY) * 100);
@@ -42,7 +68,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
           <div className="flex items-center gap-1">
             <Star size={14} color={COLORS.accent} fill={COLORS.accent} />
             <span style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary, fontWeight: 600 }}>
-              {job.rating} ({job.reviews})
+              {summary.count ? `${formatRating(summary.average)} (${summary.count})` : ownerId && !reviewsLoading ? "Yeni" : `${job.rating} (${job.reviews})`}
             </span>
           </div>
         </div>
@@ -88,21 +114,25 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
         <div className="mt-6 rounded-2xl p-4 border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
           <div className="flex items-center gap-2 mb-3">
             <ShieldCheck size={18} color={COLORS.primary} />
-            <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.secondary }}>Güvenilir İşveren Profili</span>
+            <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 13, color: COLORS.secondary }}>İşveren Profili</span>
           </div>
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
-              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>Zamanında Ödeme Skoru</span>
-              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.success }}>%98 Başarılı</span>
-            </div>
-            <div className="flex items-center justify-between">
               <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>Çalışan Memnuniyeti</span>
-              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.primary }}>{job.rating} / 5</span>
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.primary }}>
+                {reviewsLoading ? "…" : summary.count ? `${formatRating(summary.average)} / 5` : "Henüz değerlendirilmedi"}
+              </span>
             </div>
             <div className="flex items-center justify-between">
-              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>Ortalama Yanıt Süresi</span>
-              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>15 Dakika</span>
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>Çalışan Yorumu</span>
+              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>{reviewsLoading ? "…" : summary.count}</span>
             </div>
+            {currentBusiness?.businessType && (
+              <div className="flex items-center justify-between">
+                <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>İşletme Türü</span>
+                <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary }}>{currentBusiness.businessType}</span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -128,6 +158,25 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage }: any) {
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {currentBusiness && (
+          <div className="mt-6">
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary, marginBottom: 8 }}>İşletme Hakkında</div>
+            <BusinessHeader business={currentBusiness} onOpenImage={setViewerUrl} />
+          </div>
+        )}
+
+        {ownerId && (
+          <div className="mt-6">
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary, marginBottom: 8 }}>Çalışanların Değerlendirmeleri</div>
+            <ReviewList
+              reviews={reviews}
+              loading={reviewsLoading}
+              error={reviewsError}
+              emptyText="Bu işverenle çalışan kimse henüz değerlendirme yapmadı."
+            />
           </div>
         )}
       </div>

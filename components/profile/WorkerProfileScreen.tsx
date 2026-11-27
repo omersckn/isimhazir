@@ -21,6 +21,7 @@ import { LANGUAGE_SKILLS } from "@/data/skills";
 import { BadgeDetailModal } from "@/components/profile/BadgeDetailModal";
 import { ShowcaseEditModal } from "@/components/profile/ShowcaseEditModal";
 import { Avatar } from "@/components/ui/Avatar";
+import { RatingInline, ReviewList } from "@/components/reviews/ReviewList";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 
@@ -39,6 +40,9 @@ export function WorkerProfileScreen({
   onUpdateShowcase,
   onOpenModerator,
   onSwitchToEmployer,
+  reviews = [],
+  reviewsLoading = false,
+  reviewsError = null,
 }: any) {
   const [cvDownloaded, setCvDownloaded] = useState(false);
   const [selectedBadge, setSelectedBadge] = useState<any>(null);
@@ -130,16 +134,8 @@ export function WorkerProfileScreen({
             <MapPin size={13} />
             <span style={{ fontFamily: "Poppins", fontSize: 12 }}>{user.location?.trim() || "Türkiye"}</span>
           </div>
-          {isNewUser && unlockedIds.length === 0 ? (
-            <div style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 12, color: COLORS.textLight, marginTop: 4 }}>Henüz değerlendirme yok</div>
-          ) : (
-            <div className="flex items-center gap-1 mt-1">
-              <Star size={14} color={COLORS.accent} fill={COLORS.accent} />
-              <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>
-                4.9 <span style={{ fontWeight: 400, color: COLORS.textLight }}>({unlockedIds.length * 4 + 12})</span>
-              </span>
-            </div>
-          )}
+          {/* İşverenlerin bu işçiye verdiği gerçek puanların ortalaması (0012). */}
+          <div className="mt-1">{!reviewsLoading && <RatingInline reviews={reviews} />}</div>
 
           {user.verified ? (
             <div className="flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-full" style={{ background: "rgba(16,185,129,0.15)" }}>
@@ -323,6 +319,19 @@ export function WorkerProfileScreen({
               </span>
             ))}
           </div>
+        </div>
+
+        <div className="px-6 mt-6">
+          <div className="flex items-center gap-1.5 mb-2">
+            <Star size={14} color={COLORS.accent} fill={COLORS.accent} />
+            <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>İşverenlerden Gelen Değerlendirmeler</span>
+          </div>
+          <ReviewList
+            reviews={reviews}
+            loading={reviewsLoading}
+            error={reviewsError}
+            emptyText="Tamamladığın işlerden sonra işverenlerin verdiği puan ve yorumlar burada listelenir; işverenler de seni değerlendirirken bunları görür."
+          />
         </div>
 
         <div className="px-6 mt-6">

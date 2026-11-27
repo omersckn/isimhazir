@@ -1,11 +1,28 @@
 import { useState } from "react";
-import { Star, X } from "lucide-react";
+import { Loader2, Star, X } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 
-export function RatingModal({ job, onClose, onSubmit }: any) {
-  const [stars, setStars] = useState(0);
+// İşçi işvereni, işveren işçiyi puanlar. Değerlendirme kalıcıdır (0012); tekrar açılırsa düzenlenir.
+export function RatingModal({
+  job,
+  title,
+  subtitle,
+  initial,
+  onClose,
+  onSubmit,
+}: {
+  job?: { company?: string };
+  title?: string;
+  subtitle?: string;
+  initial?: { rating: number; review: string };
+  onClose: () => void;
+  // Kayıt başarılıysa pencereyi üst bileşen kapatır.
+  onSubmit: (stars: number, review: string) => void | Promise<unknown>;
+}) {
+  const [stars, setStars] = useState(initial?.rating ?? 0);
   const [hoverStars, setHoverStars] = useState(0);
-  const [review, setReview] = useState("");
+  const [review, setReview] = useState(initial?.review ?? "");
+  const [sending, setSending] = useState(false);
   const displayStars = hoverStars || stars;
 
   return (
@@ -13,7 +30,8 @@ export function RatingModal({ job, onClose, onSubmit }: any) {
       <div className="w-full max-w-sm max-h-[90%] overflow-y-auto rounded-2xl p-5 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
         <div className="flex items-start justify-between mb-1">
           <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 15, color: COLORS.secondary, maxWidth: 230 }}>
-            {job.company} şirketini değerlendirin
+            {title ?? `${job?.company ?? "İşvereni"} değerlendirin`}
+            {subtitle && <div style={{ fontWeight: 400, fontSize: 11, color: COLORS.muted, marginTop: 2 }}>{subtitle}</div>}
           </div>
           <button onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 cursor-pointer" style={{ background: COLORS.bg }}>
             <X size={14} color={COLORS.secondary} />
@@ -31,7 +49,7 @@ export function RatingModal({ job, onClose, onSubmit }: any) {
         <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 12, color: COLORS.secondary, marginBottom: 6 }}>Yorumunuz</div>
         <textarea
           value={review}
-          onChange={(e) => setReview(e.target.value)}
+          onChange={(e) => setReview(e.target.value.slice(0, 1000))}
           rows={3}
           placeholder="Deneyiminizi paylaşın..."
           style={{
@@ -48,13 +66,26 @@ export function RatingModal({ job, onClose, onSubmit }: any) {
           }}
         />
 
+        <div style={{ fontFamily: "Poppins", fontSize: 10, color: COLORS.textLight, marginTop: 6, lineHeight: 1.5 }}>
+          Puanın ve yorumun karşı tarafın profilinde herkese açık görünür.
+        </div>
+
         <button
-          onClick={() => stars > 0 && onSubmit(stars, review)}
-          disabled={stars === 0}
-          className="w-full py-3 rounded-xl mt-4 cursor-pointer"
+          onClick={async () => {
+            if (stars === 0 || sending) return;
+            setSending(true);
+            try {
+              await onSubmit(stars, review);
+            } finally {
+              setSending(false);
+            }
+          }}
+          disabled={stars === 0 || sending}
+          className="w-full py-3 rounded-xl mt-4 cursor-pointer flex items-center justify-center gap-2"
           style={{ background: stars > 0 ? COLORS.primary : COLORS.border, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 14 }}
         >
-          Gönder
+          {sending && <Loader2 size={15} className="motion-safe:animate-spin" />}
+          {initial ? "Güncelle" : "Gönder"}
         </button>
       </div>
     </div>

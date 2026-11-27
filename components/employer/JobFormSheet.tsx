@@ -1,7 +1,7 @@
 import type React from "react";
 import { useRef, useState } from "react";
-import { ImagePlus, Loader2, Plus, X } from "lucide-react";
-import type { NewJob, ShowToast } from "@/types";
+import { Building2, ImagePlus, Loader2, Lock, MapPin, Plus, X } from "lucide-react";
+import type { Business, NewJob, ShowToast } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { JobImageError, removeJobImages, uploadJobImage } from "@/lib/services/jobs";
 import { CATEGORIES, DIFFICULTY_LEVELS } from "@/data/categories";
@@ -52,23 +52,26 @@ function Thumb({ url, onRemove, large }: { url: string; onRemove: () => void; la
   );
 }
 
+// İlan yalnızca işverenin tek işletmesi adına açılır: firma adı, sektör ve konum işletmeden gelir
+// (veritabanı tetikleyicisi de istemcinin gönderdiği değerleri işletmeninkiyle değiştirir, bkz. 0012).
 export function JobFormSheet({
   ownerId,
-  defaultCompany,
+  business,
   onClose,
   onSubmit,
   showToast,
 }: {
   ownerId: string;
-  defaultCompany: string;
+  business: Business;
   onClose: () => void;
   onSubmit: (job: NewJob) => Promise<boolean>;
   showToast: ShowToast;
 }) {
+  const company = business.name;
+  const category = business.category;
+  const location = business.location;
+  const categoryInfo = CATEGORIES.find((c) => c.key === category);
   const [title, setTitle] = useState("");
-  const [company, setCompany] = useState(defaultCompany);
-  const [category, setCategory] = useState("Garson");
-  const [location, setLocation] = useState("İnegöl, Bursa");
   const [pay, setPay] = useState("");
   const [workType, setWorkType] = useState(WORK_TYPES[1]);
   const [date, setDate] = useState(todayIso());
@@ -130,12 +133,8 @@ export function JobFormSheet({
   const submit = async () => {
     if (submitting || uploading) return;
     const payNumber = parseInt(pay.replace(/\D/g, ""), 10);
-    if (!title.trim() || !company.trim()) {
-      showToast("İlan başlığı ve firma adı zorunludur", errorIcon);
-      return;
-    }
-    if (!location.trim()) {
-      showToast("Konum girin", errorIcon);
+    if (!title.trim()) {
+      showToast("İlan başlığı zorunludur", errorIcon);
       return;
     }
     if (!payNumber) {
@@ -161,7 +160,8 @@ export function JobFormSheet({
       date: formatDateLabel(date),
       difficulty,
       description: description.trim().slice(0, 4000) || `${company.trim()} bünyesinde görev alacak çalışma arkadaşı arıyoruz.`,
-      coverImageUrl: cover,
+      // Kapak seçilmezse işletmenin kapak fotoğrafı kullanılır.
+      coverImageUrl: cover ?? business.coverUrl,
       galleryUrls: gallery,
     });
     setSubmitting(false);
@@ -184,9 +184,39 @@ export function JobFormSheet({
       }
     >
       <div className="flex flex-col gap-3.5 pb-2">
+        {/* İlanın açılacağı işletme (değiştirilemez) */}
+        <div className="rounded-2xl border p-3 flex items-center gap-3" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
+          <div
+            className="w-11 h-11 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0"
+            style={{ background: business.logoUrl ? COLORS.white : "linear-gradient(135deg,#2563EB,#0F172A)" }}
+          >
+            {business.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={business.logoUrl} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <Building2 size={18} color="#FFFFFF" />
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="truncate" style={font(600, 13)}>
+              {company}
+            </div>
+            <div className="flex items-center gap-1 truncate" style={font(400, 11, COLORS.muted)}>
+              {categoryInfo?.label ?? category} · <MapPin size={10} /> {location}
+            </div>
+          </div>
+          <Lock size={14} color={COLORS.textLight} aria-label="İşletme bilgileri profilinden gelir" />
+        </div>
+        <div style={{ ...font(400, 10, COLORS.textLight), lineHeight: 1.5, marginTop: -8 }}>
+          İlan bu işletme adına, bu sektör ve konumla yayınlanır. Değiştirmek için Profil sekmesinden işletmeni düzenle.
+        </div>
+
         {/* Kapak fotoğrafı */}
         <div>
-          <div style={fieldLabelStyle}>Kapak Fotoğrafı</div>
+          <div style={fieldLabelStyle}>
+            Kapak Fotoğrafı{" "}
+            {!cover && business.coverUrl && <span style={font(400, 11, COLORS.textLight)}>(seçilmezse işletme kapağı kullanılır)</span>}
+          </div>
           {cover ? (
             <Thumb
               url={cover}
@@ -265,20 +295,7 @@ export function JobFormSheet({
         <Field label="İlan Başlığı">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Örn: Hafta Sonu Garson" style={fieldStyle} />
         </Field>
-        <Field label="Firma Adı">
-          <input value={company} onChange={(e) => setCompany(e.target.value)} maxLength={120} placeholder="Örn: Seçkin Mobilya & Cafe" style={fieldStyle} />
-        </Field>
-
         <div className="grid grid-cols-2 gap-2.5">
-          <Field label="Kategori / Sektör">
-            <select value={category} onChange={(e) => setCategory(e.target.value)} style={fieldStyle}>
-              {CATEGORIES.filter((c) => c.key !== "all").map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </Field>
           <Field label="Çalışma Türü">
             <select value={workType} onChange={(e) => setWorkType(e.target.value)} style={fieldStyle}>
               {WORK_TYPES.map((w) => (
@@ -287,12 +304,6 @@ export function JobFormSheet({
                 </option>
               ))}
             </select>
-          </Field>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <Field label="Konum">
-            <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} placeholder="İnegöl, Bursa" style={fieldStyle} />
           </Field>
           <Field label="Günlük Ücret (₺)">
             <input value={pay} onChange={(e) => setPay(e.target.value)} inputMode="numeric" placeholder="1.000" style={fieldStyle} />

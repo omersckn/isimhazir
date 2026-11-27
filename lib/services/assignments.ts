@@ -111,6 +111,14 @@ export function paidPayouts(assignments: JobAssignment[]): JobAssignment[] {
     .sort((x, y) => new Date(y.paidAt!).getTime() - new Date(x.paidAt!).getTime());
 }
 
+// "Geçmiş İşlerim": işverenin onayladığı (veya ödemesi yapılmış) işler, en yeni önce.
+export function completedAssignments(assignments: JobAssignment[]): JobAssignment[] {
+  const doneAt = (a: JobAssignment) => new Date(a.paidAt ?? a.workApprovedAt ?? 0).getTime();
+  return assignments
+    .filter((a) => a.viewerRole === "worker" && (a.workApprovedAt || a.payoutStatus === "paid"))
+    .sort((x, y) => doneAt(y) - doneAt(x));
+}
+
 // "26 Kasım 2026, 14:32"
 export const formatPaidAt = (iso: string) =>
   new Date(iso).toLocaleString("tr-TR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });

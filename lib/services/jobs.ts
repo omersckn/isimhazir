@@ -28,6 +28,7 @@ export function toJob(row: JobRow): Job {
     galleryUrls: row.gallery_urls ?? [],
     // 0005 öncesi şemada sütun yoktur; tüm ilanlar aktif sayılır.
     isActive: row.is_active ?? true,
+    businessId: row.business_id ?? null,
   };
 }
 

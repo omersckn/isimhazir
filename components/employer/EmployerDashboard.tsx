@@ -1,13 +1,28 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Briefcase, CheckCircle2, CreditCard, Inbox, LogOut, MessageCircle, RefreshCw, Repeat, Send, Trash2, Users, X } from "lucide-react";
-import type { ApplicationDecision, Conversation, IncomingApplication, Job, JobAssignment, NewJob, PublicWorker, ShowToast, UserProfile } from "@/types";
+import { AlertTriangle, Briefcase, Building2, CheckCircle2, CreditCard, Inbox, LogOut, MessageCircle, RefreshCw, Repeat, Send, Star, Trash2, Users, X } from "lucide-react";
+import type {
+  ApplicationDecision,
+  Business,
+  BusinessInput,
+  Conversation,
+  IncomingApplication,
+  Job,
+  JobAssignment,
+  JobRating,
+  NewJob,
+  PublicWorker,
+  ShowToast,
+  UserProfile,
+} from "@/types";
 import { COLORS } from "@/lib/theme";
 import { createJob, deleteJob, listMyPostedJobs, removeJobImages, setJobActive } from "@/lib/services/jobs";
 import { listIncomingApplications, updateApplicationStatus } from "@/lib/services/applications";
-import { AlreadyInvitedError, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
+import { AlreadyInvitedError, invitationErrorMessage, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
+import { businessErrorMessage, businessImageUrls, getBusinessByOwner, saveMyBusiness } from "@/lib/services/businesses";
+import { listMyGivenReviews, reviewErrorMessage, submitReview } from "@/lib/services/reviews";
 import {
   assignmentErrorMessage,
   employerApproveWork,
@@ -21,13 +36,16 @@ import { ChatDetailScreen } from "@/components/chat/ChatDetailScreen";
 import { PayoutSheet } from "@/components/employer/PayoutSheet";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { ApplicationsTab } from "@/components/employer/ApplicationsTab";
+import { BusinessFormSheet } from "@/components/employer/BusinessFormSheet";
+import { EmployerProfileTab } from "@/components/employer/EmployerProfileTab";
+import { RatingModal } from "@/components/worker/RatingModal";
 import { JobFormSheet } from "@/components/employer/JobFormSheet";
 import { MessagesTab } from "@/components/employer/MessagesTab";
 import { MyJobsTab } from "@/components/employer/MyJobsTab";
 import { WorkersTab } from "@/components/employer/WorkersTab";
 import { font } from "@/components/employer/ui";
 
-type Tab = "jobs" | "applications" | "workers" | "messages";
+type Tab = "jobs" | "applications" | "workers" | "messages" | "profile";
 
 const SCHEMA_HINT = "Veritabanı güncel değil: SQL Editor'de 0005 ve 0006 migration'larını çalıştırın.";
 
@@ -43,7 +61,10 @@ const TAB_TITLES: Record<Tab, { title: string; subtitle: string }> = {
   applications: { title: "Başvurular", subtitle: "Başvuranları incele, onayla veya reddet" },
   workers: { title: "İşçiler & Davet", subtitle: "Sektörüne uygun işçileri bul ve davet et" },
   messages: { title: "Mesajlar", subtitle: "İşçilerle yazış, sorularını yanıtla" },
+  profile: { title: "İşletme Profili", subtitle: "İşletmeni tanıt, fotoğraf ekle, yorumları gör" },
 };
+
+const BUSINESS_SCHEMA_HINT = "İşletme profili için SQL Editor'de 0012 migration'ını çalıştırın.";
 
 const MESSAGES_SCHEMA_HINT = "Veritabanı güncel değil: SQL Editor'de 0007 migration'ını çalıştırın.";
 
@@ -64,6 +85,7 @@ function EmployerBottomNav({
     { key: "applications", label: "Başvurular", icon: Inbox, badge: pendingCount },
     { key: "workers", label: "İşçiler", icon: Users },
     { key: "messages", label: "Mesajlar", icon: MessageCircle, badge: messageCount },
+    { key: "profile", label: "Profil", icon: Building2 },
   ];
   return (
     <div
@@ -134,6 +156,15 @@ export function EmployerDashboard({
   const [assignments, setAssignments] = useState<JobAssignment[]>([]);
   const [assignmentBusyIds, setAssignmentBusyIds] = useState<Set<number>>(new Set());
   const [payoutTarget, setPayoutTarget] = useState<JobAssignment | null>(null);
+  // Tek işletme profili (0012): ilanlar bu işletme adına açılır.
+  const [business, setBusiness] = useState<Business | null>(null);
+  const [businessLoading, setBusinessLoading] = useState(true);
+  const [businessError, setBusinessError] = useState<string | null>(null);
+  const [showBusinessForm, setShowBusinessForm] = useState(false);
+  // İşverenin işçilere verdiği değerlendirmeler; anahtar: iş kaydı id'si.
+  const [givenReviews, setGivenReviews] = useState<Record<number, JobRating>>({});
+  const [rateTarget, setRateTarget] = useState<JobAssignment | null>(null);
+  const [reviewsReloadKey, setReviewsReloadKey] = useState(0);
   const assignmentsVersion = useRef(0);
   const conversationsVersion = useRef(0);
   const openingChat = useRef(false);
@@ -170,6 +201,33 @@ export function EmployerDashboard({
     // Pano açılırken ve "Tekrar dene" ile yüklenir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id, reloadKey]);
+
+  // İşletme ve verilen değerlendirmeler ayrı yüklenir: 0012 çalıştırılmamışsa diğer sekmeler etkilenmez.
+  useEffect(() => {
+    let cancelled = false;
+    getBusinessByOwner(user.id)
+      .then((b) => {
+        if (cancelled) return;
+        setBusiness(b);
+        setBusinessError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) setBusinessError(isSchemaOutdatedError(err) ? BUSINESS_SCHEMA_HINT : "İşletme profili yüklenemedi.");
+      })
+      .finally(() => {
+        if (!cancelled) setBusinessLoading(false);
+      });
+    listMyGivenReviews(user.id)
+      .then((given) => {
+        if (!cancelled) setGivenReviews(given);
+      })
+      .catch(() => {
+        // Değerlendirme alanı boş görünür.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user.id]);
 
   // Mesajlar ayrı yüklenir: 0007 çalıştırılmamışsa yalnızca Mesajlar sekmesi etkilenir.
   const refreshConversations = () => {
@@ -291,6 +349,55 @@ export function EmployerDashboard({
     reportIssue: (a: JobAssignment, note: string) =>
       runAssignmentAction(a, () => employerReportIssue(a.id, note), "Sorun bildirildi, transfer kilitlendi", <AlertTriangle size={14} color="#FFFFFF" />),
     openPayout: (a: JobAssignment) => setPayoutTarget(a),
+    rate: (a: JobAssignment) => setRateTarget(a),
+  };
+
+  const rateWorker = async (a: JobAssignment, rating: number, comment: string) => {
+    try {
+      await submitReview(a.id, rating, comment);
+    } catch (err) {
+      showToast(reviewErrorMessage(err, "Değerlendirme kaydedilemedi"), errorIcon);
+      return;
+    }
+    setGivenReviews((prev) => ({ ...prev, [a.id]: { rating, review: comment.trim() } }));
+    setRateTarget(null);
+    showToast(`${a.workerName} değerlendirildi`, <Star size={14} color="#FFFFFF" fill="#FFFFFF" />);
+  };
+
+  // İlan açmak için önce işletme profili gerekir.
+  const openJobForm = () => {
+    if (businessError) {
+      showToast(businessError, errorIcon);
+      return;
+    }
+    if (!business) {
+      showToast("Önce işletme profilini oluştur", <Building2 size={14} color="#FFFFFF" />);
+      setShowBusinessForm(true);
+      return;
+    }
+    setShowForm(true);
+  };
+
+  const handleSaveBusiness = async (input: BusinessInput): Promise<boolean> => {
+    const isNew = !business;
+    try {
+      const savedBusiness = await saveMyBusiness(business, input);
+      setBusiness(savedBusiness);
+    } catch (err) {
+      showToast(isSchemaOutdatedError(err) ? BUSINESS_SCHEMA_HINT : businessErrorMessage(err, "İşletme kaydedilemedi"), errorIcon);
+      return false;
+    }
+    showToast(isNew ? "İşletme profilin oluşturuldu" : "İşletme profili güncellendi", okIcon);
+    // Ad/konum değişikliği yayındaki ilanlara da yansır (veritabanı tetikleyicisi).
+    if (!isNew) {
+      listMyPostedJobs(user.id)
+        .then(setJobs)
+        .catch(() => {
+          // Eldeki veriyle devam edilir.
+        });
+      onJobsChanged();
+    }
+    return true;
   };
 
   const sendPayout = (a: JobAssignment, cardId: number) =>
@@ -300,6 +407,7 @@ export function EmployerDashboard({
     setTab(next);
     if (next === "workers") loadWorkers();
     if (next === "messages") refreshConversations();
+    if (next === "profile") setReviewsReloadKey((k) => k + 1);
     // Yeni başvurular ve iş durumları için sessiz yenileme.
     if (next === "applications") {
       listIncomingApplications()
@@ -352,7 +460,9 @@ export function EmployerDashboard({
     // Başvuru ve davetler veritabanında "on delete cascade" ile silinir.
     setApplications((prev) => prev.filter((a) => a.jobId !== job.id));
     setInvitations((prev) => new Set([...prev].filter((key) => !key.startsWith(`${job.id}:`))));
-    const images = [job.coverImageUrl, ...job.galleryUrls].filter((u): u is string => !!u);
+    // İşletme görselleri (ör. ilan kapağı olarak kullanılan işletme kapağı) depoda kalır.
+    const keep = new Set(businessImageUrls(business));
+    const images = [job.coverImageUrl, ...job.galleryUrls].filter((u): u is string => !!u && !keep.has(u));
     removeJobImages(images).catch(() => {
       // En iyi çaba; kalan dosya uygulamayı etkilemez.
     });
@@ -395,7 +505,7 @@ export function EmployerDashboard({
         showToast("Bu işçi bu ilana zaten davet edilmiş", okIcon);
         return true;
       }
-      showToast(describeError(err, "Davet gönderilemedi"), errorIcon);
+      showToast(invitationErrorMessage(err, "send"), errorIcon);
       return false;
     }
   };
@@ -465,7 +575,7 @@ export function EmployerDashboard({
             jobs={jobs}
             applications={applications}
             loading={loading}
-            onCreate={() => setShowForm(true)}
+            onCreate={openJobForm}
             onToggleActive={handleToggleActive}
             onDelete={handleDelete}
             onOpenApplications={() => changeTab("applications")}
@@ -481,6 +591,7 @@ export function EmployerDashboard({
             assignments={assignments}
             assignmentBusyIds={assignmentBusyIds}
             assignmentActions={assignmentActions}
+            givenReviews={givenReviews}
           />
         )}
         {tab === "workers" && (
@@ -495,6 +606,16 @@ export function EmployerDashboard({
         )}
         {tab === "messages" && (
           <MessagesTab conversations={conversations} loading={conversationsLoading} error={conversationsError} onOpen={setActiveChat} />
+        )}
+        {tab === "profile" && (
+          <EmployerProfileTab
+            user={user}
+            business={business}
+            loading={businessLoading}
+            error={businessError}
+            reviewsReloadKey={reviewsReloadKey}
+            onEdit={() => setShowBusinessForm(true)}
+          />
         )}
       </div>
 
@@ -527,8 +648,30 @@ export function EmployerDashboard({
         </div>
       )}
 
-      {showForm && (
-        <JobFormSheet ownerId={user.id} defaultCompany={user.name} onClose={() => setShowForm(false)} onSubmit={handleCreate} showToast={showToast} />
+      {showForm && business && (
+        <JobFormSheet ownerId={user.id} business={business} onClose={() => setShowForm(false)} onSubmit={handleCreate} showToast={showToast} />
+      )}
+
+      {showBusinessForm && (
+        <BusinessFormSheet
+          ownerId={user.id}
+          business={business}
+          defaultName={user.name}
+          categoryLocked={!!business && jobs.some((j) => j.businessId === business.id)}
+          onClose={() => setShowBusinessForm(false)}
+          onSave={handleSaveBusiness}
+          showToast={showToast}
+        />
+      )}
+
+      {rateTarget && (
+        <RatingModal
+          title={`${rateTarget.workerName} adlı çalışanı değerlendir`}
+          subtitle={`${rateTarget.jobTitle} · ${rateTarget.jobDate}`}
+          initial={givenReviews[rateTarget.id]}
+          onClose={() => setRateTarget(null)}
+          onSubmit={(stars, review) => rateWorker(rateTarget, stars, review)}
+        />
       )}
     </div>
   );

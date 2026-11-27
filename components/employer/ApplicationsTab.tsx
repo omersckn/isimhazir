@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BadgeCheck, Check, ChevronRight, Inbox, MessageCircle, X } from "lucide-react";
-import type { ApplicationDecision, IncomingApplication, JobAssignment } from "@/types";
+import type { ApplicationDecision, IncomingApplication, JobAssignment, JobRating } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { Avatar } from "@/components/ui/Avatar";
 import { AssignmentPanel } from "@/components/employer/AssignmentPanel";
@@ -70,6 +70,7 @@ export function ApplicationsTab({
   assignments = [],
   assignmentBusyIds,
   assignmentActions,
+  givenReviews = {},
 }: {
   applications: IncomingApplication[];
   loading: boolean;
@@ -85,7 +86,11 @@ export function ApplicationsTab({
     approve: (a: JobAssignment) => void;
     reportIssue: (a: JobAssignment, note: string) => Promise<boolean>;
     openPayout: (a: JobAssignment) => void;
+    // İşçiyi puanla (0012)
+    rate?: (a: JobAssignment) => void;
   };
+  // İşverenin verdiği değerlendirmeler; anahtar: iş kaydı id'si.
+  givenReviews?: Record<number, JobRating>;
 }) {
   const assignmentByApp = new Map(assignments.map((a) => [a.applicationId, a]));
   const [filter, setFilter] = useState<Filter>("pending");
@@ -186,6 +191,8 @@ export function ApplicationsTab({
                         onApprove={() => assignmentActions.approve(assignment)}
                         onReportIssue={(note) => assignmentActions.reportIssue(assignment, note)}
                         onOpenPayout={() => assignmentActions.openPayout(assignment)}
+                        review={givenReviews[assignment.id]}
+                        onRate={assignmentActions.rate ? () => assignmentActions.rate?.(assignment) : undefined}
                       />
                     );
                   })()}
