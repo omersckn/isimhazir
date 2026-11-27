@@ -1009,6 +1009,7 @@ export default function App() {
       `}</style>
 
       <div
+        id="app-frame"
         className="relative w-full h-full overflow-hidden md:max-w-3xl md:rounded-3xl md:border md:shadow-xl"
         style={{ background: COLORS.bg, borderColor: COLORS.border }}
       >

@@ -78,6 +78,27 @@ export type AccountDeletionRequestRow = {
   created_at: string;
 };
 
+// 0018: içerik şikayetleri.
+export type ReportTargetType = "job" | "message" | "profile" | "review";
+export type ReportReason = "spam" | "fraud" | "harassment" | "inappropriate" | "fake" | "discrimination" | "other";
+export type ReportStatus = "pending" | "reviewed" | "actioned" | "dismissed";
+
+export type ContentReportRow = {
+  id: number;
+  reporter_id: string;
+  target_type: ReportTargetType;
+  target_id: string;
+  reported_user_id: string | null;
+  reason: ReportReason;
+  details: string;
+  content_snapshot: string;
+  status: ReportStatus;
+  moderator_note: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
 export type SearchHistoryRow = {
   id: number;
   user_id: string;
@@ -475,6 +496,14 @@ export type Database = {
         // Oturumsuz da eklenebilir; yalnızca yöneticiler okur.
         Insert: Pick<AccountDeletionRequestRow, "email"> & Partial<Pick<AccountDeletionRequestRow, "note">>;
         Update: Pick<AccountDeletionRequestRow, "status">;
+        Relationships: [];
+      };
+      content_reports: {
+        Row: ContentReportRow;
+        // reporter_id, sahip ve içerik özeti veritabanında (tetikleyici) doldurulur.
+        Insert: Pick<ContentReportRow, "target_type" | "target_id" | "reason"> & Partial<Pick<ContentReportRow, "details">>;
+        // Yalnızca yöneticiler; inceleyen ve zaman sunucuda yazılır.
+        Update: Partial<Pick<ContentReportRow, "status" | "moderator_note">>;
         Relationships: [];
       };
       messages: {

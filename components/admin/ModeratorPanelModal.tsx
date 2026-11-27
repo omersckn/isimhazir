@@ -7,6 +7,8 @@ import { ALL_BADGE_IDS } from "@/data/badges";
 import { AnnouncementTab } from "@/components/admin/AnnouncementTab";
 import { JobsTab } from "@/components/admin/JobsTab";
 import { UsersTab } from "@/components/admin/UsersTab";
+import { ReportsTab } from "@/components/admin/ReportsTab";
+import { listReports } from "@/lib/services/reports";
 
 // ---------------------------------------------------------------------------
 // GERÇEK İŞLEVSEL ADMIN / MODERATÖR PANELİ
@@ -30,7 +32,9 @@ export function ModeratorPanelModal({
   onDeleteJob: (jobId: number) => Promise<void>;
   showToast: ShowToast;
 }) {
-  const [activeTab, setActiveTab] = useState<"users" | "announce" | "jobs">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "announce" | "jobs" | "reports">("users");
+  // Bekleyen şikayet sayısı (0018 yoksa veya yüklenemezse null: sayı gösterilmez).
+  const [pendingReports, setPendingReports] = useState<number | null>(null);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [selectedId, setSelectedId] = useState(currentUser.id);
   const [saving, setSaving] = useState(false);
@@ -60,6 +64,12 @@ export function ModeratorPanelModal({
 
   const selectedUser = allUsers.find((u) => u.id === selectedId) || allUsers[0];
   const selectedUnlocked: number[] = selectedUser?.unlockedBadgeIds ?? [];
+
+  useEffect(() => {
+    listReports("pending")
+      .then((list) => setPendingReports(list.length))
+      .catch(() => setPendingReports(null));
+  }, []);
 
   useEffect(() => {
     listProfiles()
@@ -210,6 +220,7 @@ export function ModeratorPanelModal({
             { key: "users", label: `Hesap & Rozet (${allUsers.length})` },
             { key: "announce", label: "Bildirim Gönder" },
             { key: "jobs", label: `İlanlar (${jobs.length})` },
+            { key: "reports", label: pendingReports ? `Şikayetler (${pendingReports})` : "Şikayetler" },
           ].map((t) => (
             <button
               key={t.key}
@@ -274,6 +285,10 @@ export function ModeratorPanelModal({
               handleCreateJob={handleCreateJob}
               onDeleteJob={handleDeleteJob}
             />
+          )}
+
+          {activeTab === "reports" && (
+            <ReportsTab allUsers={allUsers} jobs={jobs} onDeleteJob={onDeleteJob} onPendingCount={setPendingReports} showToast={showToast} />
           )}
         </div>
       </div>

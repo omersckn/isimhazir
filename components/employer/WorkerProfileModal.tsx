@@ -7,6 +7,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { BottomSheet, Chip, font } from "@/components/employer/ui";
 import { ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
 import { formatRating, summarizeReviews } from "@/lib/services/reviews";
+import { ReportButton } from "@/components/reports/ReportSheet";
 
 function Stat({ icon: Icon, value, label, color }: { icon: React.ElementType; value: string; label: string; color: string }) {
   return (
@@ -187,6 +188,10 @@ export function WorkerProfileModal({
           </div>
         </div>
       )}
+
+      <div className="mt-4 flex justify-center">
+        <ReportButton targetType="profile" targetId={worker.id} ownerId={worker.id} subject={worker.name} label="Bu profili şikayet et" />
+      </div>
     </BottomSheet>
   );
 }

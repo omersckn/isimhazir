@@ -4,6 +4,7 @@ import type { Review } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { formatRating, listReviewsFor, reviewErrorMessage, summarizeReviews } from "@/lib/services/reviews";
 import { Avatar } from "@/components/ui/Avatar";
+import { ReportButton } from "@/components/reports/ReportSheet";
 
 const font = (weight: number, size: number, color: string = COLORS.secondary) => ({ fontFamily: "Poppins", fontWeight: weight, fontSize: size, color });
 
@@ -69,7 +70,10 @@ function ReviewItem({ review }: { review: Review }) {
             <span className="truncate" style={font(600, 12)}>
               {review.reviewerName}
             </span>
-            <Stars value={review.rating} size={11} />
+            <span className="flex items-center gap-0.5 flex-shrink-0">
+              <Stars value={review.rating} size={11} />
+              <ReportButton targetType="review" targetId={review.id} ownerId={review.reviewerId} subject={`${review.reviewerName} · ${review.jobTitle || "İş"}`} variant="icon" />
+            </span>
           </div>
           <div className="truncate" style={font(400, 10, COLORS.textLight)}>
             {review.reviewerRole === "employer" ? "İşveren" : "Çalışan"} · {review.jobTitle || "İş"} · {date}

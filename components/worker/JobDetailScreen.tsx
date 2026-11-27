@@ -12,6 +12,7 @@ import { parsePay } from "@/lib/utils";
 import { AVG_MARKET_PAY } from "@/data/jobs";
 import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
 import { StatusBar } from "@/components/ui/StatusBar";
+import { ReportButton } from "@/components/reports/ReportSheet";
 
 export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = false, isOwnJob = false }: any) {
   // Başvur butonu durumu: kendi ilanı / zaten başvurulmuş / yayında değil → kilitli ve etiketli.
@@ -68,6 +69,11 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
         >
           <ArrowLeft size={18} color="#FFFFFF" />
         </button>
+        {!isOwnJob && job.id != null && (
+          <div className="absolute right-4" style={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)" }}>
+            <ReportButton targetType="job" targetId={job.id} ownerId={ownerId} subject={`${job.title} · ${job.company}`} variant="overlay" />
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 pt-5 pb-28">
@@ -145,6 +151,11 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
               </div>
             )}
           </div>
+          {ownerId && !isOwnJob && (
+            <div className="mt-2 flex justify-end">
+              <ReportButton targetType="profile" targetId={ownerId} ownerId={ownerId} subject={job.company} label="İşvereni şikayet et" />
+            </div>
+          )}
         </div>
 
         <div className="mt-6">

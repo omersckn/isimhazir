@@ -6,6 +6,7 @@ import { getJob } from "@/lib/services/jobs";
 import { MAX_MESSAGE_LENGTH, listMessages, markConversationRead, sendMessage, subscribeToMessages } from "@/lib/services/messages";
 import { Avatar } from "@/components/ui/Avatar";
 import { StatusBar } from "@/components/ui/StatusBar";
+import { ReportButton } from "@/components/reports/ReportSheet";
 
 // Realtime kapalıysa yedek yenileme aralığı.
 const POLL_MS = 10000;
@@ -47,6 +48,8 @@ export function ChatDetailScreen({
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  // Dokunulan (karşı taraftan gelen) mesajın altında "Şikayet et" gösterilir.
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // Yolda olan eski bir yükleme yanıtı, daha yeni yerel değişikliği ezmesin.
   const version = useRef(0);
@@ -148,7 +151,7 @@ export function ChatDetailScreen({
             <ArrowLeft size={18} color={COLORS.secondary} />
           </button>
           <Avatar name={conversation.displayName} photo={conversation.otherAvatar} size={36} fontSize={13} />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="truncate" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 14, color: COLORS.secondary }}>
               {conversation.displayName}
             </div>
@@ -158,6 +161,13 @@ export function ChatDetailScreen({
               </div>
             )}
           </div>
+          <ReportButton
+            targetType="profile"
+            targetId={conversation.otherId}
+            ownerId={conversation.otherId}
+            subject={conversation.displayName}
+            variant="icon"
+          />
         </div>
       </div>
 
@@ -221,10 +231,16 @@ export function ChatDetailScreen({
           messages.map((m) => {
             const mine = m.senderId === userId;
             const pending = m.id < 0;
+            const selectable = !mine && !pending;
             return (
-              <div key={m.id} className="flex" style={{ justifyContent: mine ? "flex-end" : "flex-start" }}>
+              <div key={m.id} className="flex flex-col" style={{ alignItems: mine ? "flex-end" : "flex-start" }}>
                 <div
-                  className="rounded-2xl px-3.5 py-2.5"
+                  onClick={selectable ? () => setSelectedId((id) => (id === m.id ? null : m.id)) : undefined}
+                  role={selectable ? "button" : undefined}
+                  tabIndex={selectable ? 0 : undefined}
+                  aria-label={selectable ? "Mesaj seçenekleri" : undefined}
+                  onKeyDown={selectable ? (e) => (e.key === "Enter" || e.key === " ") && setSelectedId((id) => (id === m.id ? null : m.id)) : undefined}
+                  className={`rounded-2xl px-3.5 py-2.5${selectable ? " cursor-pointer" : ""}`}
                   style={{
                     maxWidth: "75%",
                     background: mine ? COLORS.primary : COLORS.white,
@@ -245,6 +261,11 @@ export function ChatDetailScreen({
                     {mine && !pending && (m.readAt ? <CheckCheck size={11} aria-label="Okundu" /> : <Check size={11} aria-label="Gönderildi" />)}
                   </div>
                 </div>
+                {selectable && selectedId === m.id && (
+                  <div className="px-1">
+                    <ReportButton targetType="message" targetId={m.id} ownerId={m.senderId} subject={m.body.slice(0, 80)} label="Mesajı şikayet et" />
+                  </div>
+                )}
               </div>
             );
           })
