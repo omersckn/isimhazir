@@ -1,7 +1,9 @@
 import type React from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarClock,
+  ChevronDown,
+  SlidersHorizontal,
   CircleDashed,
   Loader2,
   LocateFixed,
@@ -37,7 +39,63 @@ import { LeaderboardModal, useTopWorkers } from "@/components/worker/Leaderboard
 import { MapView } from "@/components/worker/MapView";
 import { RadarView } from "@/components/worker/RadarView";
 import { SearchRefineBar } from "@/components/worker/SearchRefineBar";
+import { SORT_OPTIONS } from "@/components/worker/SearchRefineBar";
 import type { SearchSort } from "@/components/worker/SearchRefineBar";
+
+// Kaydırmaya duyarlı üst blok: bu kadar aşağı inilince daralır, en tepeye (≤ TOP_PX) dönünce geri gelir.
+const COLLAPSE_AFTER_PX = 48;
+const TOP_PX = 8;
+const SMOOTH_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+/**
+ * Ölçülen gerçek piksel yüksekliğiyle yumuşak daralma/açılma.
+ * - İçerik yüksekliği ResizeObserver ile izlenir; max-height her zaman px'tir (none ↔ 0 geçişi animasyon yapmaz).
+ * - Geçiş yalnızca aç/kapa anında açıktır; içerik kendi içinde büyüyünce (ör. filtre paneli) gecikmeden izler.
+ * - `inert`/`aria-hidden` yalnızca kapanış animasyonu bittikten sonra uygulanır; o ana kadar pointer-events kapalıdır.
+ */
+function useSmoothCollapse(open: boolean, durationMs: number, offsetY: number) {
+  // Callback ref (state): ölçülen düğüm render'da ref nesnesi okumadan hook'a bağlanır.
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  const [animating, setAnimating] = useState(false);
+  const [fullyClosed, setFullyClosed] = useState(!open);
+  const [prevOpen, setPrevOpen] = useState(open);
+  // Aç/kapa değiştiği render'da geçişi hemen etkinleştir (effect'e bırakılırsa ilk kare geçişsiz zıplar).
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    setAnimating(true);
+    if (open) setFullyClosed(false);
+  }
+
+  useEffect(() => {
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHeight(node.offsetHeight));
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [node]);
+
+  useEffect(() => {
+    if (!animating) return;
+    const t = setTimeout(() => {
+      setAnimating(false);
+      if (!open) setFullyClosed(true);
+    }, durationMs + 40);
+    return () => clearTimeout(t);
+  }, [animating, open, durationMs]);
+
+  const style: React.CSSProperties = {
+    overflow: "hidden",
+    maxHeight: open ? (height ?? "none") : 0,
+    opacity: open ? 1 : 0,
+    transform: open ? "translateY(0)" : `translateY(${offsetY}px)`,
+    pointerEvents: open ? undefined : "none",
+    transition: animating
+      ? `max-height ${durationMs}ms ${SMOOTH_EASE}, opacity ${durationMs}ms ${SMOOTH_EASE}, transform ${durationMs}ms ${SMOOTH_EASE}`
+      : "none",
+    willChange: animating ? "max-height, opacity, transform" : undefined,
+  };
+  return { attach: setNode, height: height ?? 0, style, hidden: fullyClosed };
+}
 
 type QuickFilter = "near" | "highPay" | "thisWeek" | "notApplied";
 const NEAR_KM = 10;
@@ -95,6 +153,37 @@ export function WorkerHomeScreen({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastCommitted = useRef("");
   const point = userPoint as GeoPoint | null;
+
+  // Kaydırmaya duyarlı daralma: yalnızca boolean değiştiğinde render olur; scroll olayları rAF ile kısılır.
+  const [headerCollapsed, setHeaderCollapsed] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const { attach: attachHeader, style: headerStyle, hidden: headerHidden, height: headerHeight } = useSmoothCollapse(!headerCollapsed, 500, -16);
+  const lastScrollTop = useRef(0);
+  const scrollRaf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(scrollRaf.current), []);
+  const handleListScroll = () => {
+    if (scrollRaf.current) return;
+    scrollRaf.current = requestAnimationFrame(() => {
+      scrollRaf.current = 0;
+      const el = listRef.current;
+      if (!el) return;
+      const top = el.scrollTop;
+      const delta = top - lastScrollTop.current;
+      lastScrollTop.current = top;
+      if (top <= TOP_PX) {
+        setHeaderCollapsed(false);
+        return;
+      }
+      if (delta <= 0 || top <= COLLAPSE_AFTER_PX || searchFocused) return;
+      // Liste, başlık gizlenince bile kaydırılabilir kalacak kadar uzun değilse daraltma
+      // (aksi halde scrollTop 0'a sıkışıp başlık sürekli açılıp kapanırdı).
+      if (el.scrollHeight - el.clientHeight > headerHeight + COLLAPSE_AFTER_PX) setHeaderCollapsed(true);
+    });
+  };
+  const expandHeader = () => {
+    setHeaderCollapsed(false);
+    listRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const isAdmin = user.role === "admin";
 
@@ -193,11 +282,29 @@ export function WorkerHomeScreen({
     onAddSearchHistory(t);
   };
   const firstName = (user.name || "").split(" ")[0];
+  // Başlık gizliyken aktif arama/filtreyi unutturmayan tek satırlık özet.
+  const trimmedQuery = searchQuery.trim();
+  const showCompactSummary = headerCollapsed && (!!trimmedQuery || activeFilterCount > 0);
+  const { attach: attachSummary, style: summaryStyle, hidden: summaryHidden } = useSmoothCollapse(showCompactSummary, 420, -6);
+  const summaryParts = [
+    trimmedQuery ? `“${trimmedQuery}”` : null,
+    sort !== "recommended" ? (SORT_OPTIONS.find((o) => o.key === sort)?.short ?? null) : null,
+    activeFilterCount - (sort !== "recommended" ? 1 : 0) > 0 ? `${activeFilterCount - (sort !== "recommended" ? 1 : 0)} filtre` : null,
+    `${filteredJobs.length} ilan`,
+  ].filter(Boolean);
 
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
       <StatusBar />
       <div className="flex-1 min-h-0 flex flex-col [@media(max-height:640px)]:overflow-y-auto [@media(max-height:640px)]:[&>*]:shrink-0">
+      {/* Daralabilir üst blok: ölçülen px yükseklik → 0, opacity 1 → 0 ve -16px kayma birlikte 500ms süzülür. */}
+      <div
+        className="motion-reduce:transition-none!"
+        style={headerStyle}
+        aria-hidden={headerHidden || undefined}
+        inert={headerHidden}
+      >
+      <div ref={attachHeader} className="flow-root">
       <div className="px-6 pt-3 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-1.5">
@@ -431,6 +538,35 @@ export function WorkerHomeScreen({
         </button>
       </div>
       )}
+      </div>
+      </div>
+
+      {/* Kompakt durum satırı: başlık gizliyken aktif arama/filtre varsa görünür, dokununca üst blok geri açılır. */}
+      <div
+        className="motion-reduce:transition-none!"
+        style={summaryStyle}
+        aria-hidden={summaryHidden || undefined}
+        inert={summaryHidden}
+      >
+        <div ref={attachSummary} className="flow-root">
+          <div className="px-6 pt-3">
+            <button
+              type="button"
+              onClick={expandHeader}
+              className="w-full flex items-center gap-2 rounded-full border px-3 py-1.5 cursor-pointer"
+              style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 2px rgba(0,0,0,0.04)" }}
+            >
+              <SlidersHorizontal size={13} color={COLORS.primary} className="flex-shrink-0" />
+              <span className="flex-1 min-w-0 truncate text-left" style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 11, color: COLORS.secondary }}>
+                {summaryParts.join(" · ")}
+              </span>
+              <span className="flex items-center gap-0.5 flex-shrink-0" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 10, color: COLORS.primary }}>
+                Filtreler <ChevronDown size={12} />
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
 
       <div className="px-6 mt-3.5 flex items-center justify-between">
         <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>{headingText}</div>
@@ -461,7 +597,7 @@ export function WorkerHomeScreen({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 mt-2.5 pb-24 [@media(max-height:640px)]:flex-none [@media(max-height:640px)]:overflow-visible">
+      <div ref={listRef} onScroll={handleListScroll} className="flex-1 overflow-y-auto px-6 mt-2.5 pb-24 [@media(max-height:640px)]:flex-none [@media(max-height:640px)]:overflow-visible">
         {loading ? (
           <JobListSkeleton />
         ) : viewMode === "map" ? (
