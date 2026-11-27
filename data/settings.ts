@@ -1,4 +1,4 @@
-import { Bell, User, BadgeCheck, CreditCard, Globe, LifeBuoy } from "lucide-react";
+import { Bell, User, BadgeCheck, CreditCard, FileText, Globe, LifeBuoy } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 
 export const SETTINGS_ITEMS = [
@@ -8,4 +8,5 @@ export const SETTINGS_ITEMS = [
   { key: "language", icon: Globe, label: "Dil Ayarları", trailing: "Türkçe", trailingColor: COLORS.textLight },
   { key: "notif", icon: Bell, label: "Bildirim Ayarları", trailing: "Açık", trailingColor: COLORS.textLight },
   { key: "support", icon: LifeBuoy, label: "Destek Merkezi" },
+  { key: "legal", icon: FileText, label: "Kullanım Koşulları ve Gizlilik" },
 ];

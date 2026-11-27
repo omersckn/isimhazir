@@ -6,6 +6,8 @@ import { COLORS } from "@/lib/theme";
 import { authErrorMessage, signIn, signUp } from "@/lib/services/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { StatusBar } from "@/components/ui/StatusBar";
+import { LegalSheet } from "@/components/legal/LegalSheet";
+import type { LegalDocKey } from "@/data/legal";
 
 const COPY: Record<AccountType, { title: string; subtitle: string; badge: string; namePlaceholder: string; color: string; tint: string }> = {
   worker: {
@@ -93,6 +95,13 @@ export function LoginScreen({
       setSubmitting(false);
     }
   };
+
+  const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
+  const legalLink = (key: LegalDocKey, label: string) => (
+    <button type="button" onClick={() => setLegalDoc(key)} className="cursor-pointer underline" style={{ fontWeight: 600, color: copy.color }}>
+      {label}
+    </button>
+  );
 
   const handleEnter = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSubmit();
@@ -245,11 +254,24 @@ export function LoginScreen({
         >
           {submitting ? "Lütfen bekleyin..." : mode === "login" ? "Giriş Yap" : accountType === "employer" ? "İşveren Hesabı Oluştur" : "İşçi Hesabı Oluştur"}
         </button>
+        <div className="mt-3 text-center" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted, lineHeight: 1.6 }}>
+          {mode === "signup" ? (
+            <>
+              Hesap oluşturarak {legalLink("terms", "Kullanım Koşulları")}&apos;nı kabul etmiş, {legalLink("kvkk", "KVKK Aydınlatma Metni")} ve{" "}
+              {legalLink("privacy", "Gizlilik Politikası")}&apos;nı okumuş olursun.
+            </>
+          ) : (
+            <>
+              {legalLink("terms", "Kullanım Koşulları")} · {legalLink("privacy", "Gizlilik")} · {legalLink("kvkk", "KVKK")}
+            </>
+          )}
+        </div>
         <button onClick={onBack} className="w-full mt-3 cursor-pointer" style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted }}>
           {accountType === "employer" ? "İşçi misin? " : "İşveren misin? "}
           <span style={{ fontWeight: 600, color: accountType === "employer" ? COLORS.primary : COLORS.accent }}>Hesap tipini değiştir</span>
         </button>
       </div>
+      {legalDoc && <LegalSheet initial={legalDoc} onClose={() => setLegalDoc(null)} />}
     </div>
   );
 }

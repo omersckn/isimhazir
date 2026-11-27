@@ -1,11 +1,11 @@
-import { ArrowLeft, ChevronRight, LogOut, Moon, Sun, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ChevronRight, LogOut, Moon, Sun, ShieldAlert, Trash2 } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 import { SETTINGS_ITEMS } from "@/data/settings";
 import { Avatar } from "@/components/ui/Avatar";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 
-export function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onLogout, onSelectItem, onOpenModerator }: any) {
+export function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onLogout, onDeleteAccount, onSelectItem, onOpenModerator }: any) {
   const isAdmin = user.role === "admin";
 
   return (
@@ -96,6 +96,21 @@ export function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onL
             <LogOut size={16} color="#EF4444" />
           </div>
           <span style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: "#EF4444" }}>Çıkış Yap</span>
+        </button>
+
+        <button
+          onClick={onDeleteAccount}
+          className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl mt-3 cursor-pointer border"
+          style={{ background: COLORS.white, borderColor: COLORS.border }}
+        >
+          <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "rgba(239,68,68,0.12)" }}>
+            <Trash2 size={16} color="#EF4444" />
+          </div>
+          <div className="flex-1 text-left">
+            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: "#EF4444" }}>Hesabımı Sil</div>
+            <div style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.muted }}>Hesabını ve tüm verilerini kalıcı olarak siler</div>
+          </div>
+          <ChevronRight size={16} color={COLORS.border} />
         </button>
       </div>
     </div>

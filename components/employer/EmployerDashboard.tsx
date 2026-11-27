@@ -48,6 +48,7 @@ import { MessagesTab } from "@/components/employer/MessagesTab";
 import { MyJobsTab } from "@/components/employer/MyJobsTab";
 import { WorkersTab } from "@/components/employer/WorkersTab";
 import { font } from "@/components/employer/ui";
+import { LegalSheet } from "@/components/legal/LegalSheet";
 
 type Tab = "jobs" | "applications" | "workers" | "messages" | "profile";
 
@@ -131,6 +132,7 @@ export function EmployerDashboard({
   showToast,
   onSwitchToWorker,
   onLogout,
+  onDeleteAccount,
   onJobsChanged,
 }: {
   user: UserProfile;
@@ -138,10 +140,12 @@ export function EmployerDashboard({
   // Yalnızca yöneticiler iki mod arasında geçebilir.
   onSwitchToWorker?: () => void;
   onLogout: () => void;
+  onDeleteAccount: () => void;
   // İşçi akışındaki ilan listesinin yenilenmesi için.
   onJobsChanged: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("jobs");
+  const [showLegal, setShowLegal] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [applications, setApplications] = useState<IncomingApplication[]>([]);
   const [invitations, setInvitations] = useState<Set<string>>(new Set());
@@ -793,6 +797,9 @@ export function EmployerDashboard({
             error={businessError}
             reviewsReloadKey={reviewsReloadKey}
             onEdit={() => setShowBusinessForm(true)}
+            onLogout={onLogout}
+            onDeleteAccount={onDeleteAccount}
+            onOpenLegal={() => setShowLegal(true)}
           />
         )}
       </div>
@@ -843,6 +850,8 @@ export function EmployerDashboard({
           showToast={showToast}
         />
       )}
+
+      {showLegal && <LegalSheet onClose={() => setShowLegal(false)} />}
 
       {showBusinessForm && (
         <BusinessFormSheet

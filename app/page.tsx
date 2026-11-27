@@ -49,6 +49,8 @@ import { IdentityVerificationScreen } from "@/components/settings/IdentityVerifi
 import { LanguageNotificationScreen } from "@/components/settings/LanguageNotificationScreen";
 import { PaymentMethodsScreen } from "@/components/settings/PaymentMethodsScreen";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
+import { DeleteAccountSheet } from "@/components/settings/DeleteAccountSheet";
+import { LegalSheet } from "@/components/legal/LegalSheet";
 import { SupportCenterScreen } from "@/components/settings/SupportCenterScreen";
 import { Toast } from "@/components/ui/Toast";
 import { ApplicationsScreen } from "@/components/worker/ApplicationsScreen";
@@ -136,6 +138,8 @@ export default function App() {
   const [locating, setLocating] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
   const [showWallet, setShowWallet] = useState(false);
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [showLegal, setShowLegal] = useState(false);
   const [showModeratorPanel, setShowModeratorPanel] = useState(false);
 
   const { skills, showcasedBadgeIds } = user;
@@ -425,6 +429,8 @@ export default function App() {
     setDeviceLocation(null);
     setShowWallet(false);
     setShowModeratorPanel(false);
+    setShowDeleteAccount(false);
+    setShowLegal(false);
     touchData();
     sessionEpoch.current += 1;
     setDataLoading(true);
@@ -924,6 +930,13 @@ export default function App() {
     resetSessionState();
   };
 
+  // Hesap silindi (oturum da kapandı): oturum durumu temizlenir ve giriş ekranına dönülür.
+  const handleAccountDeleted = () => {
+    resetSessionState();
+    setScreen("login");
+    showToast("Hesabın ve tüm verilerin kalıcı olarak silindi", okIcon);
+  };
+
   const navigate = (key: string) => {
     if (user.id) {
       refreshUser(user.id);
@@ -952,7 +965,8 @@ export default function App() {
       notif: "settingsLangNotif",
       support: "settingsSupport",
     };
-    if (map[key]) setScreen(map[key]);
+    if (key === "legal") setShowLegal(true);
+    else if (map[key]) setScreen(map[key]);
   };
 
   const openNotification = (n: AppNotification) => {
@@ -1154,6 +1168,7 @@ export default function App() {
             showToast={showToast}
             onSwitchToWorker={user.role === "admin" ? switchToWorker : undefined}
             onLogout={logout}
+            onDeleteAccount={() => setShowDeleteAccount(true)}
             onJobsChanged={() => loadUserData(user.id, true)}
           />
         )}
@@ -1164,6 +1179,7 @@ export default function App() {
             onToggleDarkMode={toggleDarkMode}
             onBack={() => setScreen("profile")}
             onLogout={logout}
+            onDeleteAccount={() => setShowDeleteAccount(true)}
             onSelectItem={openSettingsItem}
             onOpenModerator={() => setShowModeratorPanel(true)}
           />
@@ -1210,6 +1226,17 @@ export default function App() {
             onAddJob={handleAddJob}
             onDeleteJob={handleDeleteJob}
             showToast={showToast}
+          />
+        )}
+
+        {showLegal && <LegalSheet onClose={() => setShowLegal(false)} />}
+
+        {showDeleteAccount && user.id && (
+          <DeleteAccountSheet
+            userId={user.id}
+            email={user.email}
+            onClose={() => setShowDeleteAccount(false)}
+            onDeleted={handleAccountDeleted}
           />
         )}
 

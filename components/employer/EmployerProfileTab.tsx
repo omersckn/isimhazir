@@ -1,6 +1,6 @@
 import type React from "react";
 import { useState } from "react";
-import { Building2, MapPin, Navigation, Pencil, Star } from "lucide-react";
+import { Building2, FileText, LogOut, MapPin, Navigation, Pencil, Star, Trash2 } from "lucide-react";
 import type { Business, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { CATEGORIES } from "@/data/categories";
@@ -110,6 +110,9 @@ export function EmployerProfileTab({
   error,
   reviewsReloadKey,
   onEdit,
+  onLogout,
+  onDeleteAccount,
+  onOpenLegal,
 }: {
   user: UserProfile;
   business: Business | null;
@@ -117,6 +120,9 @@ export function EmployerProfileTab({
   error: string | null;
   reviewsReloadKey: number;
   onEdit: () => void;
+  onLogout: () => void;
+  onDeleteAccount: () => void;
+  onOpenLegal: () => void;
 }) {
   const [gallery, setGallery] = useState<{ photos: string[]; index: number } | null>(null);
   const { reviews, loading: reviewsLoading, error: reviewsError } = useReviewsFor(user.id, reviewsReloadKey);
@@ -176,6 +182,24 @@ export function EmployerProfileTab({
           error={reviewsError}
           emptyText="Birlikte çalıştığın işçiler iş bitiminde seni değerlendirdiğinde puan ve yorumlar burada listelenir. İşçiler ilanlarını incelerken bunları görür."
         />
+      </div>
+
+      <div className="rounded-2xl border overflow-hidden" style={cardStyle}>
+        <button onClick={onOpenLegal} className="w-full flex items-center gap-3 px-4 py-3.5 cursor-pointer border-b" style={{ borderColor: COLORS.border }}>
+          <FileText size={16} color={COLORS.primary} />
+          <span style={font(600, 13)}>Kullanım Koşulları ve Gizlilik</span>
+        </button>
+        <button onClick={onLogout} className="w-full flex items-center gap-3 px-4 py-3.5 cursor-pointer border-b" style={{ borderColor: COLORS.border }}>
+          <LogOut size={16} color="#EF4444" />
+          <span style={font(600, 13, "#EF4444")}>Çıkış Yap</span>
+        </button>
+        <button onClick={onDeleteAccount} className="w-full flex items-center gap-3 px-4 py-3.5 cursor-pointer text-left">
+          <Trash2 size={16} color="#EF4444" />
+          <span className="flex-1">
+            <span className="block" style={font(600, 13, "#EF4444")}>Hesabımı Sil</span>
+            <span className="block" style={font(400, 11, COLORS.muted)}>Hesabını, işletmeni ve tüm ilanlarını kalıcı olarak siler</span>
+          </span>
+        </button>
       </div>
 
       {gallery && <GalleryLightbox photos={gallery.photos} initialIndex={gallery.index} onClose={() => setGallery(null)} />}

@@ -54,6 +54,30 @@ export type JobRow = {
   created_at: string;
 };
 
+// 0016: hesap silme öncesi özet. İlk beş alan silmeyi engelleyen durumlardır.
+export type AccountDeletionStatus = {
+  balance: number;
+  ready_to_pay: number;
+  disputed: number;
+  in_progress: number;
+  last_admin: boolean;
+  blocked: boolean;
+  has_business: boolean;
+  jobs: number;
+  applications: number;
+  conversations: number;
+  reviews: number;
+};
+
+export type AccountDeletionRequestRow = {
+  id: number;
+  email: string;
+  note: string;
+  request_day: string;
+  status: "pending" | "done" | "rejected";
+  created_at: string;
+};
+
 export type SearchHistoryRow = {
   id: number;
   user_id: string;
@@ -446,6 +470,13 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      account_deletion_requests: {
+        Row: AccountDeletionRequestRow;
+        // Oturumsuz da eklenebilir; yalnızca yöneticiler okur.
+        Insert: Pick<AccountDeletionRequestRow, "email"> & Partial<Pick<AccountDeletionRequestRow, "note">>;
+        Update: Pick<AccountDeletionRequestRow, "status">;
+        Relationships: [];
+      };
       messages: {
         Row: MessageRow;
         // sender_id veritabanında auth.uid() ile dolar.
@@ -477,6 +508,9 @@ export type Database = {
       list_my_conversations: { Args: { p_conversation_id?: number }; Returns: ConversationSummaryRow[] };
       submit_review: { Args: { p_assignment_id: number; p_rating: number; p_comment?: string }; Returns: number };
       list_reviews: { Args: { p_user_id: string }; Returns: ReviewListRow[] };
+      // 0016: yalnızca çağıranın kendi hesabı için çalışır.
+      account_deletion_status: { Args: Record<string, never>; Returns: AccountDeletionStatus };
+      delete_my_account: { Args: Record<string, never>; Returns: undefined };
     };
   };
 };
