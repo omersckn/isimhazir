@@ -154,7 +154,7 @@ export function ApplicationsScreen({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 md:gap-x-3 items-stretch">
             {savedJobs.map((job: any) => (
               <JobCard key={job.id} job={job} applied={appliedJobIds.has(job.id)} isFavorite={true} onToggleFavorite={onToggleFavorite} onOpen={() => onOpenJob(job)} onQuickApply={onQuickApply} />
             ))}

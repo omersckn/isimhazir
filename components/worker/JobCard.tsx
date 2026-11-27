@@ -25,7 +25,7 @@ export function JobCard({
   const capacity = typeof job.capacity === "number" && job.capacity > 1 ? job.capacity : null;
 
   return (
-    <div className="relative w-full rounded-2xl p-4 mb-3 border" style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
+    <div className="relative w-full h-full flex flex-col rounded-2xl p-4 border" style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
       <button
         onClick={() => onToggleFavorite(job.id)}
         className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
@@ -34,13 +34,13 @@ export function JobCard({
         <Heart size={15} color={isFavorite ? "#EF4444" : COLORS.textLight} fill={isFavorite ? "#EF4444" : "none"} strokeWidth={2} />
       </button>
 
-      <button onClick={onOpen} className="w-full flex flex-col gap-2 text-left cursor-pointer">
-        <div className="flex items-start justify-between pr-9">
-          <div>
-            <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 15, color: COLORS.secondary }}>{job.title}</div>
-            <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted }}>{job.company}</div>
+      <button onClick={onOpen} className="w-full flex-1 flex flex-col gap-2 text-left cursor-pointer">
+        <div className="flex items-start justify-between gap-2 pr-9">
+          <div className="min-w-0 flex-1">
+            <div className="line-clamp-2 break-words" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 15, lineHeight: "20px", color: COLORS.secondary }}>{job.title}</div>
+            <div className="line-clamp-1 break-all mt-0.5" style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, lineHeight: "16px", color: COLORS.muted }}>{job.company}</div>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0 pt-0.5">
             <Star size={13} color={COLORS.accent} fill={COLORS.accent} />
             <span style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.secondary, fontWeight: 600 }}>{job.rating}</span>
           </div>
@@ -74,16 +74,16 @@ export function JobCard({
           )}
         </div>
 
-        <div className="flex items-center justify-between mt-1">
-          <div className="flex items-center gap-1" style={{ color: COLORS.muted }}>
-            <MapPin size={12} />
-            <span style={{ fontFamily: "Poppins", fontSize: 11 }}>{job.location}</span>
+        <div className="flex items-center justify-between gap-2 mt-auto pt-1">
+          <div className="flex items-center gap-1 min-w-0" style={{ color: COLORS.muted }}>
+            <MapPin size={12} className="shrink-0" />
+            <span className="truncate" style={{ fontFamily: "Poppins", fontSize: 11 }}>{job.location}</span>
           </div>
-          <span style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 14, color: COLORS.primary }}>{job.pay}</span>
+          <span className="shrink-0 whitespace-nowrap" style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 14, color: COLORS.primary }}>{job.pay}</span>
         </div>
       </button>
 
-      <div className="flex items-center justify-between mt-2 pt-2" style={{ borderTop: `1px solid ${COLORS.border}` }}>
+      <div className="flex items-center justify-between mt-2 pt-2 shrink-0" style={{ borderTop: `1px solid ${COLORS.border}` }}>
         {applied ? (
           <span className="flex items-center gap-1 px-2.5 py-1.5" style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.success }}>
             <CheckCircle2 size={12} /> Başvurun iletildi

@@ -615,7 +615,7 @@ export function WorkerHomeScreen({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 md:gap-x-3 items-stretch">
           {filteredJobs.map((job: any) => (
             <JobCard
               key={job.id}

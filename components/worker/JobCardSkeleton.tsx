@@ -8,7 +8,7 @@ function Bar({ w, h = 10, rounded = 6 }: { w: number | string; h?: number; round
 function SkeletonCard() {
   return (
     <div
-      className="w-full rounded-2xl p-4 mb-3 border motion-safe:animate-pulse"
+      className="w-full h-full flex flex-col rounded-2xl p-4 border motion-safe:animate-pulse"
       style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}
     >
       <div className="flex items-start justify-between gap-3">
@@ -36,7 +36,7 @@ function SkeletonCard() {
 
 export function JobListSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div role="status" aria-live="polite" aria-busy="true" className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
+    <div role="status" aria-live="polite" aria-busy="true" className="grid grid-cols-1 md:grid-cols-2 gap-y-3 md:gap-x-3 items-stretch">
       <span className="sr-only">İlanlar yükleniyor…</span>
       {Array.from({ length: count }, (_, i) => (
         <SkeletonCard key={i} />
