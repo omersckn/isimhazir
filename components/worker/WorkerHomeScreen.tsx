@@ -1,5 +1,5 @@
 import type React from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CalendarClock,
   CircleDashed,
@@ -13,15 +13,14 @@ import {
   X,
   List,
   Map,
-  SlidersHorizontal,
-  Radar,
+    Radar,
   Trophy,
   ShieldAlert,
 } from "lucide-react";
 import { COLORS } from "@/lib/theme";
 import { parsePay } from "@/lib/utils";
 import { isJobExpired } from "@/lib/services/jobs";
-import { jobDistance } from "@/lib/geo";
+import { PROVINCE_NAMES, jobDistance, provinceOf } from "@/lib/geo";
 import type { GeoPoint } from "@/lib/geo";
 import type { Job, SearchEntry } from "@/types";
 
@@ -32,15 +31,26 @@ import { formatRating } from "@/lib/services/reviews";
 import { shortName } from "@/lib/services/leaderboard";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
-import { FilterModal } from "@/components/worker/FilterModal";
 import { JobCard } from "@/components/worker/JobCard";
 import { JobListSkeleton } from "@/components/worker/JobCardSkeleton";
 import { LeaderboardModal, useTopWorkers } from "@/components/worker/LeaderboardModal";
 import { MapView } from "@/components/worker/MapView";
 import { RadarView } from "@/components/worker/RadarView";
+import { SearchRefineBar } from "@/components/worker/SearchRefineBar";
+import type { SearchSort } from "@/components/worker/SearchRefineBar";
 
 type QuickFilter = "near" | "highPay" | "thisWeek" | "notApplied";
 const NEAR_KM = 10;
+
+interface FeedFilters {
+  category: string;
+  minPay: number;
+  workTypes: string[];
+  city: string | null;
+  sort: SearchSort;
+  quick: Set<QuickFilter>;
+}
+const DEFAULT_FILTERS: FeedFilters = { category: "all", minPay: 0, workTypes: [], city: null, sort: "recommended", quick: new Set() };
 const HIGH_PAY = 1200;
 const QUICK_FILTERS: { key: QuickFilter; label: string; icon: React.ElementType }[] = [
   { key: "near", label: `Yakınımdaki (≤${NEAR_KM} km)`, icon: LocateFixed },
@@ -72,41 +82,52 @@ export function WorkerHomeScreen({
   onRequestLocation,
   appliedJobIds = new Set<number>(),
 }: any) {
-  const [activeCategory, setActiveCategory] = useState("all");
   const [viewMode, setViewMode] = useState("list");
-  const [showFilters, setShowFilters] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   // Gerçek puanlardan liderlik (0014); yeterli değerlendirme yoksa şerit gösterilmez.
   const { workers: topWorkers, loading: topLoading } = useTopWorkers(10);
-  const [minPay, setMinPay] = useState(0);
-  const [workTypes, setWorkTypes] = useState<string[]>([]);
-  const [maxDistance, setMaxDistance] = useState<number | null>(null);
+  // Tek filtre/sıralama durumu: kategori çipleri, hızlı çipler ve SearchRefineBar aynı state'i okur/yazar.
+  const [filters, setFilters] = useState<FeedFilters>(DEFAULT_FILTERS);
+  const { category: activeCategory, minPay, workTypes, city, sort, quick } = filters;
+  const patchFilters = (patch: Partial<FeedFilters>) => setFilters((prev) => ({ ...prev, ...patch }));
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
-  // Tek dokunuşla uygulanan hızlı filtreler.
-  const [quick, setQuick] = useState<Set<QuickFilter>>(new Set());
-  const toggleQuick = (key: QuickFilter) => {
-    if (key === "near" && !quick.has("near") && !usingDeviceLocation) onRequestLocation?.();
-    setQuick((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastCommitted = useRef("");
   const point = userPoint as GeoPoint | null;
 
   const isAdmin = user.role === "admin";
 
-  const toggleWorkType = (wt: string) => {
-    setWorkTypes((prev) => (prev.includes(wt) ? prev.filter((x) => x !== wt) : [...prev, wt]));
+  const setActiveCategory = (category: string) => patchFilters({ category });
+  const toggleQuick = (key: QuickFilter) => {
+    if (key === "near" && !quick.has("near") && !usingDeviceLocation) onRequestLocation?.();
+    setFilters((prev) => {
+      const next = new Set(prev.quick);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return { ...prev, quick: next };
+    });
   };
-  const resetFilters = () => {
-    setMinPay(0);
-    setWorkTypes([]);
-    setMaxDistance(null);
+  const toggleWorkType = (wt: string) =>
+    setFilters((prev) => ({ ...prev, workTypes: prev.workTypes.includes(wt) ? prev.workTypes.filter((x) => x !== wt) : [...prev.workTypes, wt] }));
+  const changeSort = (next: SearchSort) => {
+    if (next === "nearest" && !usingDeviceLocation && !point) onRequestLocation?.();
+    patchFilters({ sort: next });
   };
-  const filtersActive = minPay > 0 || workTypes.length > 0 || maxDistance !== null;
+  // Aktif filtre sayısı (sıralama ve hızlı çipler dahil); "Filtreleri Sıfırla" hepsini temizler.
+  const activeFilterCount =
+    (city ? 1 : 0) +
+    (activeCategory !== "all" ? 1 : 0) +
+    (minPay > 0 ? 1 : 0) +
+    (workTypes.length > 0 ? 1 : 0) +
+    (sort !== "recommended" ? 1 : 0) +
+    quick.size;
+  const resetAllFilters = () => setFilters(DEFAULT_FILTERS);
+  // Arama kutusunu temizlemek yalnızca arama terimini sıfırlar; filtre/sıralama kalıcıdır.
+  const clearSearch = () => {
+    setSearchQuery("");
+    lastCommitted.current = "";
+  };
 
   // Gerçek mesafe (0015): kullanıcı noktasından ilana; bilinmiyorsa -1. Çalışma tarihi geçmiş ilanlar gösterilmez.
   // Ekran açıldığı an referans alınır (render sırasında Date.now çağrılmaz).
@@ -119,12 +140,23 @@ export function WorkerHomeScreen({
       return { ...j, distanceKm: d ?? -1, distanceComputed: d !== null };
     });
 
+  // Şehir filtresi seçenekleri: mevcut ilanlardaki iller (81 il adlarıyla).
+  const cityCounts: Record<string, number> = {};
+  const jobProvince: Record<number, string | null> = {};
+  for (const j of visibleJobs) {
+    const prov = provinceOf(j.location);
+    jobProvince[j.id] = prov;
+    if (prov) cityCounts[prov] = (cityCounts[prov] ?? 0) + 1;
+  }
+  const cityOptions = Object.entries(cityCounts)
+    .map(([key, count]) => ({ key, label: PROVINCE_NAMES[key] ?? key, count }))
+    .sort((a, b) => a.label.localeCompare(b.label, "tr-TR"));
+
   const filteredJobs = visibleJobs.filter((j) => {
+    if (city && jobProvince[j.id] !== city) return false;
     if (activeCategory !== "all" && j.category !== activeCategory) return false;
     if (parsePay(j.pay) < minPay) return false;
     if (workTypes.length > 0 && !workTypes.includes(j.workType)) return false;
-    // Mesafesi bilinmeyen ilan, mesafe filtresi açıkken listelenmez.
-    if (maxDistance !== null && (j.distanceKm < 0 || j.distanceKm > maxDistance)) return false;
     if (quick.has("near") && (j.distanceKm < 0 || j.distanceKm > NEAR_KM)) return false;
     if (quick.has("highPay") && parsePay(j.pay) < HIGH_PAY) return false;
     if (quick.has("thisWeek") && !(j.startsAt && Date.parse(j.startsAt) <= weekAhead)) return false;
@@ -136,16 +168,29 @@ export function WorkerHomeScreen({
     }
     return true;
   });
+  // Mesafesi bilinmeyenler (-1) her zaman sonda.
+  const byDistance = (a: FeedJob, b: FeedJob) => (a.distanceKm < 0 ? Infinity : a.distanceKm) - (b.distanceKm < 0 ? Infinity : b.distanceKm);
+  // İşveren puanı (reviews tetikleyicisiyle ilana yansır); değerlendirmesi olmayanlar sonda.
+  const ratingOf = (j: Job) => (j.reviews > 0 ? j.rating : -1);
+  // "Önerilen / En Yeni": ilanlar zaten en yeni önce gelir (sıralama kararlıdır).
+  if (sort === "nearest") filteredJobs.sort(byDistance);
+  else if (sort === "rating") filteredJobs.sort((a, b) => ratingOf(b) - ratingOf(a) || b.reviews - a.reviews);
+  else if (sort === "payDesc") filteredJobs.sort((a, b) => parsePay(b.pay) - parsePay(a.pay));
+  else if (sort === "payAsc") filteredJobs.sort((a, b) => parsePay(a.pay) - parsePay(b.pay));
   // Yakınımdaki seçiliyse en yakın önce.
-  if (quick.has("near")) filteredJobs.sort((a, b) => a.distanceKm - b.distanceKm);
+  else if (quick.has("near")) filteredJobs.sort(byDistance);
   const headingText = quick.has("near")
     ? "Yakınımdaki İşler"
     : activeCategory === "all"
       ? "Tüm İlanlar"
       : `${activeCategory} İlanları`;
   const recent = (searchHistory as SearchEntry[]) ?? [];
+  // Aynı aramanın (Enter + ardından blur) iki kez kaydedilmesini önler.
   const commitSearch = (q: string) => {
-    if (q.trim()) onAddSearchHistory(q.trim());
+    const t = q.trim();
+    if (!t || t === lastCommitted.current) return;
+    lastCommitted.current = t;
+    onAddSearchHistory(t);
   };
   const firstName = (user.name || "").split(" ")[0];
 
@@ -194,12 +239,16 @@ export function WorkerHomeScreen({
         </div>
       </div>
 
-      <div className="px-6 mt-3.5 flex items-center gap-2">
-        <div className="flex-1 flex items-center gap-2 rounded-xl px-4 py-2.5 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
+      <div className="px-6 mt-3.5">
+        <div className="flex items-center gap-2 rounded-xl px-4 py-2.5 border" style={{ background: COLORS.white, borderColor: COLORS.border }}>
           <Search size={16} color={COLORS.textLight} />
           <input
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            ref={searchInputRef}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              if (!e.target.value.trim()) clearSearch();
+            }}
             onFocus={() => setSearchFocused(true)}
             onBlur={() => {
               setSearchFocused(false);
@@ -218,19 +267,11 @@ export function WorkerHomeScreen({
             style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary, border: "none" }}
           />
           {searchQuery && (
-            <button onClick={() => setSearchQuery("")} className="flex-shrink-0 cursor-pointer">
+            <button onClick={clearSearch} aria-label="Aramayı temizle" className="flex-shrink-0 cursor-pointer">
               <X size={14} color={COLORS.textLight} />
             </button>
           )}
         </div>
-        <button
-          onClick={() => setShowFilters(true)}
-          className="relative w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 cursor-pointer border"
-          style={{ background: COLORS.white, borderColor: COLORS.border }}
-        >
-          <SlidersHorizontal size={16} color={COLORS.secondary} />
-          {filtersActive && <span className="absolute rounded-full" style={{ width: 8, height: 8, top: 6, right: 6, background: COLORS.accent }} />}
-        </button>
       </div>
 
       {/* Son Aramalar (Instagram tarzı): tek dokunuşla aramaya dön, tekil sil, hepsini sil. */}
@@ -254,7 +295,8 @@ export function WorkerHomeScreen({
                 <button
                   onClick={() => {
                     setSearchQuery(entry.query);
-                    onAddSearchHistory(entry.query);
+                    commitSearch(entry.query);
+                    searchInputRef.current?.blur();
                   }}
                   className="flex-1 min-w-0 text-left truncate cursor-pointer"
                   style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.secondary }}
@@ -274,6 +316,27 @@ export function WorkerHomeScreen({
           </ul>
         </div>
       )}
+
+      {/* Kalıcı Sıralama & Filtre çubuğu: arama yapılsa da yapılmasa da görünür. */}
+      <SearchRefineBar
+        query={searchQuery.trim()}
+        resultCount={filteredJobs.length}
+        sort={sort}
+        onSortChange={changeSort}
+        city={city}
+        onCityChange={(c) => patchFilters({ city: c })}
+        cityOptions={cityOptions}
+        category={activeCategory}
+        onCategoryChange={setActiveCategory}
+        minPay={minPay}
+        onMinPayChange={(v) => patchFilters({ minPay: v })}
+        workTypes={workTypes}
+        onToggleWorkType={toggleWorkType}
+        activeCount={activeFilterCount}
+        onReset={resetAllFilters}
+        locationMissing={!point}
+        locating={locating}
+      />
 
       {/* Hızlı filtreler */}
       <div className="mt-2.5 overflow-x-auto no-scrollbar">
@@ -435,20 +498,6 @@ export function WorkerHomeScreen({
       </div>
 
       <BottomNav active="home" onNavigate={onNavigate} unreadCount={unreadCount} messageCount={messageCount} />
-
-      {showFilters && (
-        <FilterModal
-          minPay={minPay}
-          setMinPay={setMinPay}
-          workTypes={workTypes}
-          toggleWorkType={toggleWorkType}
-          maxDistance={maxDistance}
-          setMaxDistance={setMaxDistance}
-          onReset={resetFilters}
-          onClose={() => setShowFilters(false)}
-          resultCount={filteredJobs.length}
-        />
-      )}
 
       {showLeaderboard && <LeaderboardModal workers={topWorkers} loading={topLoading} onClose={() => setShowLeaderboard(false)} />}
     </div>

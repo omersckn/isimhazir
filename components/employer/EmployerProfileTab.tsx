@@ -1,103 +1,103 @@
+import type React from "react";
 import { useState } from "react";
-import { Building2, MapPin, Navigation, Pencil, Star, X } from "lucide-react";
+import { Building2, MapPin, Navigation, Pencil, Star } from "lucide-react";
 import type { Business, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { CATEGORIES } from "@/data/categories";
 import { RatingInline, ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
-import { Chip, EmptyState, OutlineButton, PrimaryButton, cardStyle, font } from "@/components/employer/ui";
+import { formatRating, summarizeReviews } from "@/lib/services/reviews";
+import { CoverCarousel, GalleryLightbox } from "@/components/ui/PhotoGallery";
+import { EmptyState, PrimaryButton, cardStyle, font } from "@/components/employer/ui";
 
-// İşletme kartı: işveren profilinde ve ilan detayında ortak görünüm.
-export function BusinessHeader({ business, onOpenImage }: { business: Business; onOpenImage?: (url: string) => void }) {
+// İşletmenin kapak alanında gezilen fotoğrafları: kapak önce, ardından galeri (tekrarsız).
+export function businessPhotos(business: Business): string[] {
+  return [...new Set([business.coverUrl, ...business.galleryUrls].filter((u): u is string => !!u))];
+}
+
+// İşletme profili üst alanı (Twitter/X düzeni): tek kapak fotoğrafı + nokta göstergesi, kapağın alt
+// kenarından taşan çerçeveli logo, altında ad / kategori / konum / puan. İşveren profilinde ve ilan
+// detayında ortak görünüm.
+export function BusinessHeader({
+  business,
+  rating,
+  ratingLoading = false,
+  action,
+  onOpenGallery,
+}: {
+  business: Business;
+  // Çalışanlardan gelen ortalama puan (reviews); yoksa "Yeni" gösterilir.
+  rating?: { average: number; count: number } | null;
+  ratingLoading?: boolean;
+  // Logonun sağında, kapağın hemen altında duran buton (ör. "Profili Düzenle").
+  action?: React.ReactNode;
+  onOpenGallery?: (photos: string[], index: number) => void;
+}) {
   const category = CATEGORIES.find((c) => c.key === business.category);
   const CategoryIcon = category?.icon ?? Building2;
+  const photos = businessPhotos(business);
   return (
     <div className="rounded-2xl border overflow-hidden" style={cardStyle}>
-      <div className="relative h-32" style={{ background: "linear-gradient(135deg,#1E293B,#0F172A)" }}>
-        {business.coverUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={business.coverUrl} alt={`${business.name} kapak fotoğrafı`} className="absolute inset-0 w-full h-full object-cover" />
-        )}
-      </div>
+      <CoverCarousel photos={photos} alt={`${business.name} fotoğrafı`} height={150} onOpen={(i) => onOpenGallery?.(photos, i)} />
       <div className="px-4 pb-4">
-        <div className="flex items-end gap-3 -mt-8">
+        <div className="flex items-end justify-between gap-3">
           <div
-            className="w-16 h-16 rounded-2xl border-2 overflow-hidden flex items-center justify-center flex-shrink-0"
-            style={{ borderColor: COLORS.white, background: business.logoUrl ? COLORS.white : "linear-gradient(135deg,#2563EB,#0F172A)" }}
+            className="relative w-20 h-20 -mt-10 rounded-2xl overflow-hidden flex items-center justify-center flex-shrink-0"
+            style={{
+              zIndex: 1,
+              border: `4px solid ${COLORS.white}`,
+              boxShadow: "0 4px 12px rgba(15,23,42,0.18)",
+              background: business.logoUrl ? COLORS.white : "linear-gradient(135deg,#2563EB,#0F172A)",
+            }}
           >
             {business.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={business.logoUrl} alt={`${business.name} logosu`} className="w-full h-full object-cover" />
             ) : (
-              <Building2 size={24} color="#FFFFFF" />
+              <Building2 size={28} color="#FFFFFF" />
             )}
           </div>
+          {action && <div className="pt-2.5 flex-shrink-0">{action}</div>}
         </div>
-        <div className="mt-2" style={font(700, 16)}>
+
+        <div className="mt-2.5" style={{ ...font(700, 18), lineHeight: 1.25 }}>
           {business.name}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-          <Chip tint={category?.tint ?? COLORS.bg} color={category?.color ?? COLORS.muted}>
-            <CategoryIcon size={11} /> {category?.label ?? business.category}
-          </Chip>
-          {business.businessType && (
-            <Chip tint={COLORS.bg} color={COLORS.muted}>
-              {business.businessType}
-            </Chip>
-          )}
-          <Chip tint={COLORS.bg} color={COLORS.muted}>
-            <MapPin size={11} /> {business.location}
-          </Chip>
+        <div className="flex items-center gap-1.5 mt-1 min-w-0" style={font(500, 12, COLORS.muted)}>
+          <CategoryIcon size={13} color={category?.color ?? COLORS.muted} className="flex-shrink-0" />
+          <span className="truncate">
+            {category?.label ?? business.category}
+            {business.businessType ? ` · ${business.businessType}` : ""}
+          </span>
         </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5" style={font(500, 12, COLORS.muted)}>
+          <span className="inline-flex items-center gap-1 min-w-0">
+            <MapPin size={13} className="flex-shrink-0" />
+            <span className="truncate">{business.location}</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Star size={13} color={COLORS.accent} fill={COLORS.accent} />
+            {ratingLoading ? (
+              <span>…</span>
+            ) : rating && rating.count > 0 ? (
+              <>
+                <span style={font(700, 12)}>{formatRating(rating.average)}</span>
+                <span>({rating.count} değerlendirme)</span>
+              </>
+            ) : (
+              <span>Yeni işletme</span>
+            )}
+          </span>
+        </div>
+
         {business.address && (
-          <div className="flex items-start gap-1.5 mt-2" style={{ ...font(400, 11, COLORS.muted), lineHeight: 1.5 }}>
+          <div className="flex items-start gap-1.5 mt-2" style={{ ...font(400, 11, COLORS.textLight), lineHeight: 1.5 }}>
             <Navigation size={12} className="flex-shrink-0 mt-0.5" /> {business.address}
           </div>
         )}
         <div style={{ ...font(400, 12, business.description.trim() ? COLORS.muted : COLORS.textLight), lineHeight: 1.7, whiteSpace: "pre-wrap", marginTop: 10 }}>
           {business.description.trim() || "Henüz işletme açıklaması eklenmedi."}
         </div>
-        {business.galleryUrls.length > 0 && (
-          <div className="mt-3 flex gap-2 overflow-x-auto no-scrollbar">
-            {business.galleryUrls.map((url, i) => (
-              <button
-                key={url}
-                type="button"
-                onClick={() => onOpenImage?.(url)}
-                className="w-24 h-20 rounded-xl overflow-hidden border flex-shrink-0 cursor-pointer"
-                style={{ borderColor: COLORS.border }}
-                aria-label={`İşletme fotoğrafı ${i + 1}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="" className="w-full h-full object-cover" />
-              </button>
-            ))}
-          </div>
-        )}
       </div>
-    </div>
-  );
-}
-
-export function ImageViewer({ url, onClose }: { url: string; onClose: () => void }) {
-  return (
-    <div
-      className="absolute inset-0 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.85)", zIndex: 70 }}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Görsel"
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" className="max-w-full max-h-full rounded-2xl object-contain" />
-      <button
-        onClick={onClose}
-        aria-label="Kapat"
-        className="absolute w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
-        style={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 16, background: "rgba(255,255,255,0.15)" }}
-      >
-        <X size={18} color="#FFFFFF" />
-      </button>
     </div>
   );
 }
@@ -118,8 +118,9 @@ export function EmployerProfileTab({
   reviewsReloadKey: number;
   onEdit: () => void;
 }) {
-  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const [gallery, setGallery] = useState<{ photos: string[]; index: number } | null>(null);
   const { reviews, loading: reviewsLoading, error: reviewsError } = useReviewsFor(user.id, reviewsReloadKey);
+  const summary = summarizeReviews(reviews);
 
   if (loading) {
     return <div className="h-72 rounded-2xl border motion-safe:animate-pulse" style={{ background: COLORS.white, borderColor: COLORS.border }} />;
@@ -129,12 +130,22 @@ export function EmployerProfileTab({
     <div className="flex flex-col gap-4">
       {error && <div style={{ ...font(500, 12, "#EF4444"), lineHeight: 1.5 }}>{error}</div>}
       {business ? (
-        <>
-          <BusinessHeader business={business} onOpenImage={setViewerUrl} />
-          <OutlineButton onClick={onEdit}>
-            <Pencil size={14} /> Profili Düzenle
-          </OutlineButton>
-        </>
+        <BusinessHeader
+          business={business}
+          rating={summary}
+          ratingLoading={reviewsLoading}
+          onOpenGallery={(photos, index) => setGallery({ photos, index })}
+          action={
+            <button
+              type="button"
+              onClick={onEdit}
+              className="px-3.5 py-1.5 rounded-full border inline-flex items-center gap-1.5 cursor-pointer"
+              style={{ background: COLORS.white, borderColor: COLORS.border, ...font(600, 12) }}
+            >
+              <Pencil size={13} /> Profili Düzenle
+            </button>
+          }
+        />
       ) : (
         !error && (
           <div className="rounded-2xl border p-4" style={cardStyle}>
@@ -167,7 +178,7 @@ export function EmployerProfileTab({
         />
       </div>
 
-      {viewerUrl && <ImageViewer url={viewerUrl} onClose={() => setViewerUrl(null)} />}
+      {gallery && <GalleryLightbox photos={gallery.photos} initialIndex={gallery.index} onClose={() => setGallery(null)} />}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import type React from "react";
 import { useEffect, useState } from "react";
-import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, X, CheckCircle2, Lock, EyeOff } from "lucide-react";
+import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, CheckCircle2, Lock, EyeOff } from "lucide-react";
 import type { Business } from "@/types";
 import { getBusinessByOwner } from "@/lib/services/businesses";
 import { formatRating, summarizeReviews } from "@/lib/services/reviews";
 import { ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
 import { BusinessHeader } from "@/components/employer/EmployerProfileTab";
+import { GalleryLightbox } from "@/components/ui/PhotoGallery";
 import { COLORS } from "@/lib/theme";
 import { parsePay } from "@/lib/utils";
 import { AVG_MARKET_PAY } from "@/data/jobs";
@@ -22,7 +23,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
       : !isActive
         ? { label: "Yayında Değil", icon: <EyeOff size={15} />, disabled: true }
         : { label: "Başvur", icon: null, disabled: false };
-  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
   // İlanın bağlı olduğu işletme ve işverenin çalışanlardan aldığı değerlendirmeler (0012).
   const ownerId: string | null = job.ownerId ?? null;
   const [business, setBusiness] = useState<{ ownerId: string; value: Business | null } | null>(null);
@@ -158,7 +159,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
               {gallery.map((url, i) => (
                 <button
                   key={url}
-                  onClick={() => setViewerUrl(url)}
+                  onClick={() => setViewer({ photos: gallery, index: i })}
                   className="w-28 h-24 rounded-2xl overflow-hidden border flex-shrink-0 cursor-pointer"
                   style={{ borderColor: COLORS.border }}
                   aria-label={`Görsel ${i + 1}`}
@@ -174,7 +175,12 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
         {currentBusiness && (
           <div className="mt-6">
             <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary, marginBottom: 8 }}>İşletme Hakkında</div>
-            <BusinessHeader business={currentBusiness} onOpenImage={setViewerUrl} />
+            <BusinessHeader
+              business={currentBusiness}
+              rating={summary}
+              ratingLoading={reviewsLoading}
+              onOpenGallery={(photos, index) => setViewer({ photos, index })}
+            />
           </div>
         )}
 
@@ -220,27 +226,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
         </button>
       </div>
 
-      {viewerUrl && (
-        <div
-          className="absolute inset-0 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.85)", zIndex: 60 }}
-          onClick={() => setViewerUrl(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Görsel"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={viewerUrl} alt="" className="max-w-full max-h-full rounded-2xl object-contain" />
-          <button
-            onClick={() => setViewerUrl(null)}
-            aria-label="Kapat"
-            className="absolute w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
-            style={{ top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 16, background: "rgba(255,255,255,0.15)" }}
-          >
-            <X size={18} color="#FFFFFF" />
-          </button>
-        </div>
-      )}
+      {viewer && <GalleryLightbox photos={viewer.photos} initialIndex={viewer.index} onClose={() => setViewer(null)} />}
     </div>
   );
 }
