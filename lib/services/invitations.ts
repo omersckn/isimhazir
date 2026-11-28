@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { CATEGORY_SKILLS } from "@/data/categories";
 import { formatDayLabel } from "@/lib/utils";
 import { toJob } from "@/lib/services/jobs";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { InvitationStatus, JobInvitationRow, JobRow, PublicWorkerRow } from "@/types/database";
 import type { JobOffer, PublicWorker } from "@/types";
 
@@ -70,7 +70,7 @@ export function invitationErrorMessage(error: unknown, action: "send" | "accept"
   // Tanılama için ham hata konsola yazılır (kod, mesaj, ayrıntı).
   console.error(`[davet:${action}]`, e?.code ?? "kodsuz", e?.message, e?.details ?? "", e?.hint ?? "");
   if (isSchemaOutdatedError(error)) {
-    return action === "accept" ? "Bu işlem için 0009 migration'ı gerekli" : "Veritabanı güncel değil: 0005–0009 migration'larını çalıştırın";
+    return schemaOutdatedMessage(action === "accept" ? "0009" : "0005–0009");
   }
   switch (e?.code) {
     // Sunucu fonksiyonu/tetikleyicisinin anlamlı mesajları (ör. "İlan artık yayında değil", "Teklif bulunamadı",

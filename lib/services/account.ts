@@ -1,5 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { AccountDeletionStatus } from "@/types/database";
 
 // Hesap silme (0016). Asıl yetki ve engel kontrolü veritabanındadır: RPC'ler parametre almaz,
@@ -12,7 +12,7 @@ export class AccountDeletionError extends Error {}
 export async function getAccountDeletionStatus(): Promise<AccountDeletionStatus> {
   const { data, error } = await getSupabase().rpc("account_deletion_status");
   if (error) {
-    if (isSchemaOutdatedError(error)) throw new AccountDeletionError("Hesap silme henüz etkin değil: SQL Editor'de 0016 migration'ını çalıştırın.");
+    if (isSchemaOutdatedError(error)) throw new AccountDeletionError(schemaOutdatedMessage("0016"));
     throw error;
   }
   return data;

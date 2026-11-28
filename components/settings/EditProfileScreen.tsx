@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, ShieldAlert } from "lucide-react";
 import { MIN_BIRTH_YEAR, birthDateIssue, birthDateIssueMessage, todayIso } from "@/lib/age";
+import type { UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { SKILL_POOL } from "@/data/skills";
 import { fieldLabelStyle, fieldStyle } from "@/components/settings/styles";
@@ -8,7 +9,24 @@ import { SubScreenHeader } from "@/components/settings/SubScreenHeader";
 import { Avatar } from "@/components/ui/Avatar";
 import { StatusBar } from "@/components/ui/StatusBar";
 
-export function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, onPickAvatar, onBack }: any) {
+// Formun gönderdiği alanlar; e-posta değişikliği ayrıca onay e-postasıyla yürür.
+export type ProfileFormValues = Pick<UserProfile, "name" | "email" | "phone" | "bio" | "headline" | "location"> & { birthDate: string };
+
+export function EditProfileScreen({
+  user,
+  skills,
+  onToggleSkill,
+  onUpdateUser,
+  onPickAvatar,
+  onBack,
+}: {
+  user: UserProfile;
+  skills: string[];
+  onToggleSkill: (skill: string) => void;
+  onUpdateUser: (values: ProfileFormValues) => Promise<boolean>;
+  onPickAvatar: (file: File) => void;
+  onBack: () => void;
+}) {
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone);

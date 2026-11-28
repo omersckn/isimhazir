@@ -1,8 +1,9 @@
 import { CheckCircle2 } from "lucide-react";
+import type { Job } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { StatusBar } from "@/components/ui/StatusBar";
 
-export function ApplicationSuccessScreen({ job, onDone, onGoApplications }: { job?: any; onDone: () => void; onGoApplications: () => void }) {
+export function ApplicationSuccessScreen({ job, onDone, onGoApplications }: { job?: Pick<Job, "title" | "company"> | null; onDone: () => void; onGoApplications: () => void }) {
   return (
     <div className="w-full h-full flex flex-col overflow-y-auto md:px-40" style={{ background: COLORS.white }}>
       <StatusBar />

@@ -43,4 +43,3 @@ export const ALL_BADGES = [
 ];
 
 export const ALL_BADGE_IDS = ALL_BADGES.map((b) => b.id);
-export const DEFAULT_OMER_BADGES = [1, 2, 3, 6, 10, 16];

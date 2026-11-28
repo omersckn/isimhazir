@@ -1,5 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { ContentReportRow, ReportReason, ReportStatus, ReportTargetType } from "@/types/database";
 
 export type { ReportReason, ReportStatus, ReportTargetType };
@@ -40,7 +40,7 @@ export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
 export class ReportError extends Error {}
 
 function reportErrorMessage(error: unknown): string {
-  if (isSchemaOutdatedError(error)) return "Şikayet sistemi henüz etkin değil: SQL Editor'de 0018 migration'ını çalıştırın.";
+  if (isSchemaOutdatedError(error)) return schemaOutdatedMessage("0018");
   const e = error as { code?: string; hint?: string; message?: string } | null;
   if (e?.code === "23505") return "Bu içeriği zaten şikayet ettin. Ekibimiz inceliyor.";
   if (e?.hint === "report_self") return "Kendi içeriğini şikayet edemezsin.";

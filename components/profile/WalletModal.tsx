@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, X, Wallet, Loader2, Landmark, Plus } from "lucide-react";
-import type { JobAssignment, PayoutAccount, ShowToast, Withdrawal } from "@/types";
+import type { JobAssignment, PayoutAccount, ShowToast, UserProfile, Withdrawal } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { formatAmount, formatPaidAt } from "@/lib/services/assignments";
 import { listPayoutAccounts, listWithdrawals, maskIban } from "@/lib/services/payouts";
 import { ReceiptSheet } from "@/components/ui/ReceiptSheet";
+import { SimulationNotice, simLabel } from "@/components/ui/SimulationNotice";
+import { IS_PAYMENT_SIMULATION } from "@/lib/config";
 
 export function WalletModal({
   user,
@@ -15,7 +17,7 @@ export function WalletModal({
   payouts,
   payoutsLoading = false,
 }: {
-  user: any;
+  user: Pick<UserProfile, "id" | "balance">;
   onClose: () => void;
   onWithdrawBalance: () => Promise<boolean>;
   // IBAN yoksa Ayarlar > Ödeme Yöntemleri'ne gider.
@@ -25,7 +27,7 @@ export function WalletModal({
   payouts: JobAssignment[];
   payoutsLoading?: boolean;
 }) {
-  const balance = typeof user.balance === "number" ? user.balance : 0;
+  const balance = user.balance ?? 0;
   const totalEarned = payouts.reduce((sum, p) => sum + p.amount, 0);
 
   const [isWithdrawing, setIsWithdrawing] = useState(false);
@@ -37,7 +39,7 @@ export function WalletModal({
   const [receipt, setReceipt] = useState<JobAssignment | null>(null);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user.id) return;
     let cancelled = false;
     listPayoutAccounts(user.id)
       .then((list) => {
@@ -56,7 +58,7 @@ export function WalletModal({
     return () => {
       cancelled = true;
     };
-  }, [user?.id, reloadKey]);
+  }, [user.id, reloadKey]);
 
   const account = accounts?.[0] ?? null;
   const noAccount = accounts !== null && accounts.length === 0;
@@ -69,7 +71,12 @@ export function WalletModal({
     if (!ok) return;
     setIsSuccess(true);
     setReloadKey((k) => k + 1);
-    showToast(`${formatAmount(balance)} ${maskIban(account.iban)} hesabına aktarıldı`, <CheckCircle2 size={14} color="#FFFFFF" />);
+    showToast(
+      IS_PAYMENT_SIMULATION
+        ? `${formatAmount(balance)} test çekimi kaydedildi (gerçek transfer yapılmaz)`
+        : `${formatAmount(balance)} ${maskIban(account.iban)} hesabına aktarıldı`,
+      <CheckCircle2 size={14} color="#FFFFFF" />,
+    );
     setTimeout(() => {
       setIsSuccess(false);
     }, 3000);
@@ -100,7 +107,7 @@ export function WalletModal({
         </div>
 
         <div className="p-4 rounded-2xl mb-4 relative" style={{ background: "linear-gradient(135deg, #2563EB, #1E40AF)", color: "#FFFFFF" }}>
-          <div style={{ fontFamily: "Poppins", fontSize: 12, opacity: 0.85 }}>Toplam Net Bakiye</div>
+          <div style={{ fontFamily: "Poppins", fontSize: 12, opacity: 0.85 }}>{IS_PAYMENT_SIMULATION ? "Uygulama İçi Bakiye (Test)" : "Toplam Net Bakiye"}</div>
           <div style={{ fontFamily: "Poppins", fontWeight: 700, fontSize: 24, marginTop: 4 }}>
             {balance.toLocaleString("tr-TR")} ₺
           </div>
@@ -132,12 +139,12 @@ export function WalletModal({
             ) : isSuccess ? (
               <>
                 <CheckCircle2 size={16} />
-                Para Başarıyla Aktarıldı
+                {IS_PAYMENT_SIMULATION ? "Test Çekimi Kaydedildi" : "Para Başarıyla Aktarıldı"}
               </>
             ) : (
               <>
                 <Landmark size={16} />
-                {"IBAN'a Aktar"}
+                {simLabel("IBAN'a Aktar")}
               </>
             )}
           </button>
@@ -150,9 +157,10 @@ export function WalletModal({
               <Plus size={14} /> IBAN Ekle
             </button>
           )}
-          <div style={{ fontFamily: "Poppins", fontSize: 9, opacity: 0.7, marginTop: 8 }}>
-            Not: Ödeme altyapısı test aşamasında; aktarım kaydedilir ancak gerçek banka transferi yapılmaz.
-          </div>
+        </div>
+
+        <div className="mb-4">
+          <SimulationNotice />
         </div>
 
         <div className="flex items-center justify-between mb-2 gap-2">

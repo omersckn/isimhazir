@@ -1,11 +1,30 @@
 import { ArrowLeft, ChevronRight, LogOut, Moon, Sun, ShieldAlert, Trash2 } from "lucide-react";
+import type { UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { SETTINGS_ITEMS } from "@/data/settings";
 import { Avatar } from "@/components/ui/Avatar";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 
-export function SettingsScreen({ user, isDarkMode, onToggleDarkMode, onBack, onLogout, onDeleteAccount, onSelectItem, onOpenModerator }: any) {
+export function SettingsScreen({
+  user,
+  isDarkMode,
+  onToggleDarkMode,
+  onBack,
+  onLogout,
+  onDeleteAccount,
+  onSelectItem,
+  onOpenModerator,
+}: {
+  user: Pick<UserProfile, "name" | "avatar" | "role" | "verified">;
+  isDarkMode: boolean;
+  onToggleDarkMode: (dark: boolean) => void;
+  onBack: () => void;
+  onLogout: () => void;
+  onDeleteAccount: () => void;
+  onSelectItem: (key: string) => void;
+  onOpenModerator: () => void;
+}) {
   const isAdmin = user.role === "admin";
 
   return (

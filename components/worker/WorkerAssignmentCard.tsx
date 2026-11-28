@@ -5,6 +5,7 @@ import type { JobAssignment } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { formatAmount, payoutLabel } from "@/lib/services/assignments";
 import { WorkSteps } from "@/components/ui/WorkSteps";
+import { IS_PAYMENT_SIMULATION } from "@/lib/config";
 
 const font = (weight: number, size: number, color: string = COLORS.secondary) => ({ fontFamily: "Poppins", fontWeight: weight, fontSize: size, color });
 
@@ -148,12 +149,14 @@ export function WorkerAssignmentCard({
       )}
       {a.payoutStatus === "ready_to_pay" && (
         <Notice tone="info" icon={CreditCard}>
-          İşin onaylandı, transfer onaylandı. İşveren kayıtlı kartıyla gönderdiğinde {formatAmount(a.amount)} cüzdanına geçecek.
+          {IS_PAYMENT_SIMULATION
+            ? `İşin onaylandı. Ödeme altyapısı test modunda: ${formatAmount(a.amount)} ücreti işverenle doğrudan tahsil et; uygulama içi bakiye yalnızca kayıt amaçlıdır.`
+            : `İşin onaylandı, transfer onaylandı. İşveren kayıtlı kartıyla gönderdiğinde ${formatAmount(a.amount)} cüzdanına geçecek.`}
         </Notice>
       )}
       {paid && (
         <Notice tone="success" icon={CheckCircle2}>
-          {formatAmount(a.amount)} cüzdanına aktarıldı
+          {formatAmount(a.amount)} {IS_PAYMENT_SIMULATION ? "uygulama içi bakiyene kaydedildi (test)" : "cüzdanına aktarıldı"}
           {a.cardBrand && a.cardLast4 ? ` · ${a.cardBrand} •••• ${a.cardLast4}` : ""}
           {a.payoutRef ? ` · ${a.payoutRef}` : ""}
         </Notice>

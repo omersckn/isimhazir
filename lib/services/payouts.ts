@@ -1,5 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { PayoutAccountRow, WithdrawalRow } from "@/types/database";
 import type { PayoutAccount, Withdrawal } from "@/types";
 
@@ -76,7 +76,7 @@ export async function listWithdrawals(userId: string): Promise<Withdrawal[]> {
 }
 
 export function payoutErrorMessage(error: unknown, fallback: string): string {
-  if (isSchemaOutdatedError(error)) return "Bu işlem için 0014 migration'ı gerekli";
+  if (isSchemaOutdatedError(error)) return schemaOutdatedMessage("0014");
   const e = error as { code?: string; message?: string } | null;
   if (e?.code === "23505") return "Bu IBAN zaten kayıtlı";
   if (e?.code === "23514") return "IBAN geçersiz veya hesap sahibi adı eksik";

@@ -24,7 +24,7 @@ import { parsePay } from "@/lib/utils";
 import { isJobExpired } from "@/lib/services/jobs";
 import { PROVINCE_NAMES, jobDistance, provinceOf } from "@/lib/geo";
 import type { GeoPoint } from "@/lib/geo";
-import type { Job, SearchEntry } from "@/types";
+import type { Job, SearchEntry, UserProfile } from "@/types";
 
 // Ana ekranda kullanıcının konumuna göre hesaplanan mesafeyle ilan (bilinmiyorsa -1).
 type FeedJob = Job & { distanceKm: number; distanceComputed: boolean };
@@ -139,7 +139,28 @@ export function WorkerHomeScreen({
   locating = false,
   onRequestLocation,
   appliedJobIds = new Set<number>(),
-}: any) {
+}: {
+  user: Pick<UserProfile, "name" | "role">;
+  jobs: Job[];
+  loading?: boolean;
+  unreadCount: number;
+  messageCount?: number;
+  onOpenJob: (job: Job) => void;
+  onNavigate: (key: string) => void;
+  favorites: Record<number, boolean>;
+  onToggleFavorite: (jobId: number) => void;
+  onQuickApply?: (job: Job) => void;
+  searchHistory: SearchEntry[];
+  onAddSearchHistory: (query: string) => void;
+  onRemoveSearch: (entry: SearchEntry) => void;
+  onClearSearches: () => void;
+  onOpenModerator: () => void;
+  userPoint?: GeoPoint | null;
+  usingDeviceLocation?: boolean;
+  locating?: boolean;
+  onRequestLocation?: () => void;
+  appliedJobIds?: Set<number>;
+}) {
   const [viewMode, setViewMode] = useState("list");
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   // Gerçek puanlardan liderlik (0014); yeterli değerlendirme yoksa şerit gösterilmez.
@@ -616,7 +637,7 @@ export function WorkerHomeScreen({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 md:gap-x-3 items-stretch">
-          {filteredJobs.map((job: any) => (
+          {filteredJobs.map((job) => (
             <JobCard
               key={job.id}
               job={job}

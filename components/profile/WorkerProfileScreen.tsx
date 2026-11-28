@@ -15,6 +15,7 @@ import {
   Building2,
   ChevronRight,
 } from "lucide-react";
+import type { BadgeView, Review, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { ALL_BADGES } from "@/data/badges";
 import { LANGUAGE_SKILL_NAMES } from "@/data/skills";
@@ -44,15 +45,34 @@ export function WorkerProfileScreen({
   reviews = [],
   reviewsLoading = false,
   reviewsError = null,
-}: any) {
+}: {
+  user: UserProfile;
+  skills: string[];
+  isNewUser: boolean;
+  unreadCount: number;
+  messageCount?: number;
+  onPickAvatar: (file: File) => void;
+  onNavigate: (key: string) => void;
+  onOpenSettings: () => void;
+  onOpenWallet: () => void;
+  completedJobsCount: number;
+  showcasedBadgeIds: number[];
+  onUpdateShowcase: (ids: number[]) => void;
+  onOpenModerator: () => void;
+  // Yalnızca yöneticiler işveren moduna geçebilir.
+  onSwitchToEmployer?: () => void;
+  reviews?: Review[];
+  reviewsLoading?: boolean;
+  reviewsError?: string | null;
+}) {
   const [cvState, setCvState] = useState<"idle" | "opened" | "downloaded">("idle");
-  const languages: string[] = skills.filter((s: string) => LANGUAGE_SKILL_NAMES.includes(s));
-  const sectorSkills: string[] = skills.filter((s: string) => !LANGUAGE_SKILL_NAMES.includes(s));
-  const [selectedBadge, setSelectedBadge] = useState<any>(null);
+  const languages = skills.filter((s) => LANGUAGE_SKILL_NAMES.includes(s));
+  const sectorSkills = skills.filter((s) => !LANGUAGE_SKILL_NAMES.includes(s));
+  const [selectedBadge, setSelectedBadge] = useState<BadgeView | null>(null);
   const [isEditingShowcase, setIsEditingShowcase] = useState(false);
 
   const isAdmin = user.role === "admin";
-  const userUnlockedIds: number[] = Array.isArray(user.unlockedBadgeIds) ? user.unlockedBadgeIds : [];
+  const userUnlockedIds = user.unlockedBadgeIds;
 
   const badgesView = ALL_BADGES.map((b) => ({
     ...b,

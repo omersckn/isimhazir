@@ -101,7 +101,7 @@ export function ReceiptSheet({ assignment: a, onClose }: { assignment: JobAssign
         </OutlineButton>
       </div>
       <div style={{ ...font(400, 10, COLORS.textLight), lineHeight: 1.5, marginTop: 6 }}>
-        Ödeme altyapısı test aşamasında; bu özet resmi fatura veya banka dekontu değildir.
+        Ödeme altyapısı test modunda; bu özet uygulama içi kayıttır, gerçek bir ödemeyi, resmi faturayı veya banka dekontunu göstermez.
       </div>
     </BottomSheet>
   );

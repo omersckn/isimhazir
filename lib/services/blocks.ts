@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getSupabase } from "@/lib/supabase/client";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { AccountType, BlockRelationRow, BlockedUserRow } from "@/types/database";
 
 // Kullanıcı engelleme (0020). Engel kaydını yalnızca engelleyen görür ve yönetir (RLS). İki kullanıcı
@@ -58,7 +58,7 @@ export function isHiddenUser(blocks: BlockState, userId: string | null | undefin
 
 export function blockErrorMessage(error: unknown, fallback = "İşlem tamamlanamadı. Tekrar dene."): string {
   if (error instanceof BlockError) return error.message;
-  if (isSchemaOutdatedError(error)) return "Engelleme henüz etkin değil: SQL Editor'de 0020 migration'ını çalıştırın.";
+  if (isSchemaOutdatedError(error)) return schemaOutdatedMessage("0020");
   const e = error as { code?: string; message?: string } | null;
   if (e?.code === "23514") return "Kendini engelleyemezsin.";
   if (e?.code === "23503") return "Bu kullanıcı artık mevcut değil.";

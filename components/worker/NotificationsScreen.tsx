@@ -1,9 +1,24 @@
 import { Bell, MessageCircle, CheckCircle2, FileText, Mail, ShieldAlert, Wallet } from "lucide-react";
+import type { AppNotification } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { BottomNav } from "@/components/ui/BottomNav";
 import { StatusBar } from "@/components/ui/StatusBar";
 
-export function NotificationsScreen({ notifications, unreadCount, messageCount = 0, onNavigate, onOpenNotification, onMarkAllRead }: any) {
+export function NotificationsScreen({
+  notifications,
+  unreadCount,
+  messageCount = 0,
+  onNavigate,
+  onOpenNotification,
+  onMarkAllRead,
+}: {
+  notifications: AppNotification[];
+  unreadCount: number;
+  messageCount?: number;
+  onNavigate: (key: string) => void;
+  onOpenNotification: (n: AppNotification) => void;
+  onMarkAllRead: () => void;
+}) {
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
       <StatusBar />
@@ -29,7 +44,7 @@ export function NotificationsScreen({ notifications, unreadCount, messageCount =
             <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 13, color: COLORS.secondary }}>Henüz bildiriminiz yok</div>
           </div>
         ) : (
-          notifications.map((n: any) => {
+          notifications.map((n) => {
             const isInvite = n.type === "invitation";
             const isWork = n.type === "work";
             const Icon = n.isSystem ? ShieldAlert : isWork ? Wallet : isInvite ? Mail : n.type === "chat" ? MessageCircle : n.title?.includes("İşe") ? CheckCircle2 : FileText;

@@ -3,7 +3,7 @@ import { LEGAL_DOCS } from "@/data/legal";
 import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = {
-  title: `${LEGAL_DOCS.privacy.title} | İşimHazır`,
+  title: LEGAL_DOCS.privacy.title,
   description: "İşimHazır gizlilik politikası (taslak).",
 };
 

@@ -1,11 +1,12 @@
 // Yasal metinler (TASLAK). Uygulama içi pencere (LegalSheet) ve web rotaları (/kullanim-kosullari,
 // /gizlilik-politikasi, /kvkk-aydinlatma-metni) aynı içeriği kullanır.
 // Köşeli parantezli alanlar ([Şirket unvanı] vb.) hukuk müşavirliği / şirket bilgileriyle doldurulacaktır.
+import { SUPPORT_EMAIL } from "@/lib/config";
 
 export const LEGAL_DRAFT_NOTICE =
   "Bu metin test ve ön-yayın aşaması için hazırlanmış taslak metindir; mağaza yayını ve ticari faaliyet öncesi hukuk müşavirliği tarafından güncellenecektir.";
 
-export const LEGAL_CONTACT_EMAIL = "destek@isimhazir.com";
+export const LEGAL_CONTACT_EMAIL = SUPPORT_EMAIL;
 
 export type LegalDocKey = "terms" | "privacy" | "kvkk";
 

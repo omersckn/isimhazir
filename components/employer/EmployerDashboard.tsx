@@ -21,7 +21,7 @@ import { COLORS } from "@/lib/theme";
 import { createJob, deleteJob, jobErrorMessage, listMyPostedJobs, removeJobImages, setJobActive, updateJob } from "@/lib/services/jobs";
 import { listIncomingApplications, updateApplicationStatus } from "@/lib/services/applications";
 import { AlreadyInvitedError, invitationErrorMessage, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import { blockErrorMessage, isBlockedError, isHiddenUser, useBlocks } from "@/lib/services/blocks";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
 import { businessErrorMessage, businessImageUrls, getBusinessByOwner, saveMyBusiness } from "@/lib/services/businesses";
@@ -53,7 +53,7 @@ import { LegalSheet } from "@/components/legal/LegalSheet";
 
 type Tab = "jobs" | "applications" | "workers" | "messages" | "profile";
 
-const SCHEMA_HINT = "Veritabanı güncel değil: SQL Editor'de 0005 ve 0006 migration'larını çalıştırın.";
+const SCHEMA_HINT = schemaOutdatedMessage("0005, 0006");
 
 // Sık karşılaşılan sunucu hatalarını kullanıcıya anlaşılır şekilde açıklar.
 function describeError(error: unknown, fallback: string): string {
@@ -70,9 +70,9 @@ const TAB_TITLES: Record<Tab, { title: string; subtitle: string }> = {
   profile: { title: "İşletme Profili", subtitle: "İşletmeni tanıt, fotoğraf ekle, yorumları gör" },
 };
 
-const BUSINESS_SCHEMA_HINT = "İşletme profili için SQL Editor'de 0012 migration'ını çalıştırın.";
+const BUSINESS_SCHEMA_HINT = schemaOutdatedMessage("0012");
 
-const MESSAGES_SCHEMA_HINT = "Veritabanı güncel değil: SQL Editor'de 0007 migration'ını çalıştırın.";
+const MESSAGES_SCHEMA_HINT = schemaOutdatedMessage("0007");
 
 // Alt navigasyon: işçi modundaki BottomNav ile aynı görünüm.
 function EmployerBottomNav({
@@ -338,7 +338,7 @@ export function EmployerDashboard({
         isBlockedError(err)
           ? blockErrorMessage(err, `${worker.name} ile mesajlaşamazsın`)
           : isSchemaOutdatedError(err)
-          ? "Mesajlaşma için 0007 migration'ı gerekli"
+          ? MESSAGES_SCHEMA_HINT
           : code === "42501"
             ? `${worker.name} ile sohbet başlatılamıyor`
             : "Sohbet açılamadı, tekrar deneyin",

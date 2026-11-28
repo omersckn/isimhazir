@@ -15,6 +15,11 @@ import {
   listMyCards,
 } from "@/lib/services/assignments";
 import { BottomSheet, OutlineButton, PrimaryButton, font } from "@/components/employer/ui";
+import { SimulationNotice, simLabel } from "@/components/ui/SimulationNotice";
+import { IS_PAYMENT_SIMULATION } from "@/lib/config";
+
+// Test modunda gerçek kart bilgisi istenmez; Luhn sağlamasını geçen standart test numarası kullanılır.
+const TEST_CARD = { number: "4242424242424242", expiry: "12/30" };
 
 // "1234 5678 9012 3456"
 const groupDigits = (digits: string) => digits.replace(/(\d{4})(?=\d)/g, "$1 ");
@@ -116,14 +121,14 @@ export function PayoutSheet({
 
   return (
     <BottomSheet
-      title="Kayıtlı Kart ile Transfer"
+      title={simLabel("Kayıtlı Kart ile Transfer")}
       subtitle={`${assignment.workerName} · ${assignment.jobTitle}`}
       onClose={onClose}
       height="90%"
       footer={
         <PrimaryButton onClick={send} disabled={!selected || sending} tone="success">
           {sending ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={15} />}
-          {formatAmount(assignment.amount)} Transferi Gönder
+          {simLabel(`${formatAmount(assignment.amount)} Transferi Gönder`)}
         </PrimaryButton>
       }
     >
@@ -240,9 +245,24 @@ export function PayoutSheet({
               {formError || problem}
             </div>
           )}
-          <div style={{ ...font(400, 10, COLORS.textLight), lineHeight: 1.5 }}>
-            Test için: 4242 4242 4242 4242 · herhangi bir isim · ileri bir tarih (örn. 12/30).
-          </div>
+          {IS_PAYMENT_SIMULATION && (
+            <div className="flex items-center justify-between gap-2" style={{ ...font(400, 10, COLORS.textLight), lineHeight: 1.5 }}>
+              <span>Test modunda gerçek kart bilgisi girme; test kartını kullan.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setNumber(TEST_CARD.number);
+                  setExpiry(TEST_CARD.expiry);
+                  if (!holder.trim()) setHolder("Test Kullanıcı");
+                  setFormError(null);
+                }}
+                className="flex-shrink-0 px-2 py-1 rounded-lg cursor-pointer"
+                style={{ background: "rgba(37,99,235,0.1)", ...font(600, 10, COLORS.primary) }}
+              >
+                Test kartını doldur
+              </button>
+            </div>
+          )}
           <div className="flex gap-2">
             {cards.length > 0 && (
               <OutlineButton className="flex-1" onClick={() => setAdding(false)}>
@@ -258,11 +278,13 @@ export function PayoutSheet({
         </div>
       )}
 
-      <div className="mt-3 rounded-xl p-3 flex items-start gap-2" style={{ background: COLORS.bg }}>
+      <div className="mt-3">
+        <SimulationNotice compact text="Karttan tahsilat yapılmaz; tutar yalnızca işçinin uygulama içi bakiyesine kaydedilir. Ücreti işçiye kendin ödemelisin." />
+      </div>
+      <div className="mt-2 rounded-xl p-3 flex items-start gap-2" style={{ background: COLORS.bg }}>
         <Lock size={13} color={COLORS.muted} className="flex-shrink-0 mt-0.5" />
         <div style={{ ...font(400, 10, COLORS.muted), lineHeight: 1.6 }}>
-          Kart numarasının tamamı ve CVV saklanmaz; yalnızca marka, son 4 hane ve son kullanma tarihi kaydedilir. Bu sürümde transfer bir
-          simülasyondur: gerçek tahsilat yapılmaz, tutar işçinin uygulama içi cüzdanına aktarılır.
+          Kart numarasının tamamı ve CVV saklanmaz; yalnızca marka, son 4 hane ve son kullanma tarihi kaydedilir.
         </div>
       </div>
     </BottomSheet>

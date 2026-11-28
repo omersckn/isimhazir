@@ -1,4 +1,5 @@
 import { MapPin, Radar } from "lucide-react";
+import type { Job } from "@/types";
 import { COLORS } from "@/lib/theme";
 
 const RADAR_PIN_POSITIONS = [
@@ -9,7 +10,7 @@ const RADAR_PIN_POSITIONS = [
   { top: "15%", left: "60%" },
 ];
 
-export function RadarView({ jobs, onOpenJob }: { jobs: any[]; onOpenJob: (job: any) => void }) {
+export function RadarView({ jobs, onOpenJob }: { jobs: Job[]; onOpenJob: (job: Job) => void }) {
   const pins = jobs.slice(0, 5);
   return (
     <div className="rounded-2xl relative overflow-hidden flex items-center justify-center border" style={{ height: 340, background: "#064E3B", borderColor: COLORS.border }}>

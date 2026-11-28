@@ -34,6 +34,7 @@ update public.profiles set role = 'admin' where email = 'YONETICI_EPOSTASI';
 | `lib/services/` | Kimlik doğrulama, profil, ilan (görseller dahil), başvuru, davet ve bildirim işlemleri. |
 | `components/employer/` | İşveren Panosu: İlanlarım, Başvurular, İşçiler & Davet. |
 | `lib/storage.ts` | Yalnızca cihaza özel tercihler (tema, işçi/işveren modu). |
+| `lib/config.ts` | Uygulama sabitleri ve özellik bayrakları (ad, destek e-postası, `PAYMENT_MODE`). Ödeme şu an `simulation`: arayüz "Test modu" uyarısı gösterir; gerçek sağlayıcı bağlanınca `live` yapılır. |
 | `lib/supabase/` | İstemci ve ortam değişkenleri. |
 | `supabase/migrations/` | Tablolar, tetikleyiciler ve satır bazlı güvenlik (RLS). |
 

@@ -1,7 +1,7 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Ban, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, CheckCircle2, Lock, EyeOff } from "lucide-react";
-import type { Business } from "@/types";
+import type { Business, Job } from "@/types";
 import { getBusinessByOwner } from "@/lib/services/businesses";
 import { formatRating, summarizeReviews } from "@/lib/services/reviews";
 import { ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
@@ -16,9 +16,26 @@ import { ReportButton } from "@/components/reports/ReportSheet";
 import { BlockUserButton } from "@/components/blocks/BlockUserButton";
 import { isHiddenUser, useBlocks } from "@/lib/services/blocks";
 
-export function JobDetailScreen({ job, onBack, onApply, onMessage, onBlocked, applied = false, isOwnJob = false }: any) {
+export function JobDetailScreen({
+  job,
+  onBack,
+  onApply,
+  onMessage,
+  onBlocked,
+  applied = false,
+  isOwnJob = false,
+}: {
+  job: Job;
+  onBack: () => void;
+  onApply: () => void;
+  onMessage: () => void;
+  // İlan sahibi engellenince çağrılır.
+  onBlocked: () => void;
+  applied?: boolean;
+  isOwnJob?: boolean;
+}) {
   // Başvur butonu durumu: kendi ilanı / zaten başvurulmuş / yayında değil / engelli → kilitli ve etiketli.
-  const isActive = job.isActive !== false;
+  const isActive = job.isActive;
   const blocks = useBlocks();
   const blocked = !isOwnJob && isHiddenUser(blocks, job.ownerId);
   const applyState: { label: string; icon: React.ReactNode | null; disabled: boolean } = isOwnJob
@@ -32,7 +49,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, onBlocked, ap
         : { label: "Başvur", icon: null, disabled: false };
   const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
   // İlanın bağlı olduğu işletme ve işverenin çalışanlardan aldığı değerlendirmeler (0012).
-  const ownerId: string | null = job.ownerId ?? null;
+  const ownerId = job.ownerId;
   const [business, setBusiness] = useState<{ ownerId: string; value: Business | null } | null>(null);
   const { reviews, loading: reviewsLoading, error: reviewsError } = useReviewsFor(ownerId);
   const summary = summarizeReviews(reviews);

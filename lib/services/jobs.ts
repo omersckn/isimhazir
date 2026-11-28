@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/utils";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { Database, JobRow } from "@/types/database";
 import type { Job, JobPatch, NewJob } from "@/types";
 
@@ -133,7 +133,7 @@ export function isJobExpired(job: Pick<Job, "startsAt" | "endsAt">, now = Date.n
 
 // Veritabanı doğrulama mesajları (22023) olduğu gibi gösterilir.
 export function jobErrorMessage(error: unknown, fallback: string): string {
-  if (isSchemaOutdatedError(error)) return "Bu işlem için 0015 migration'ı gerekli";
+  if (isSchemaOutdatedError(error)) return schemaOutdatedMessage("0015");
   const e = error as { code?: string; message?: string } | null;
   if (e?.code === "22023" && e.message) return e.message;
   if (e?.code === "23514") return "Bilgileri kontrol et: bitiş saati başlangıçtan sonra, kontenjan 1–100 olmalı.";
@@ -188,7 +188,7 @@ export async function uploadJobImage(ownerId: string, file: File): Promise<strin
   const storage = getSupabase().storage.from(IMAGE_BUCKET);
   const { error } = await storage.upload(path, body, { contentType, cacheControl: "31536000", upsert: false });
   if (error) {
-    if (/bucket not found/i.test(error.message)) throw new JobImageError("Görsel deposu bulunamadı: SQL Editor'de 0005 migration'ını çalıştırın.");
+    if (/bucket not found/i.test(error.message)) throw new JobImageError(schemaOutdatedMessage("0005 (job-images deposu)"));
     if (/exceeded|too large|maximum allowed size/i.test(error.message)) throw new JobImageError("Görsel 5 MB sınırını aşıyor.");
     throw error;
   }

@@ -43,3 +43,21 @@ export function purgeLegacyData(): void {
     // yoksay
   }
 }
+
+// Tema tercihi (cihaza özel). useSyncExternalStore ile okunur: sunucu çiziminde açık tema,
+// tarayıcıda kayıtlı tercih; effect içinde state ayarlamaya gerek kalmaz.
+const themeListeners = new Set<() => void>();
+
+export function subscribeTheme(listener: () => void): () => void {
+  themeListeners.add(listener);
+  return () => {
+    themeListeners.delete(listener);
+  };
+}
+
+export const getStoredDarkMode = (): boolean => safeGetItem(THEME_STORAGE_KEY) === "dark";
+
+export function setStoredDarkMode(dark: boolean): void {
+  safeSetItem(THEME_STORAGE_KEY, dark ? "dark" : "light");
+  themeListeners.forEach((l) => l());
+}

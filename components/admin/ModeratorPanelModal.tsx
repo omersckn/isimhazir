@@ -216,15 +216,17 @@ export function ModeratorPanelModal({
 
         {/* Sekmeler */}
         <div className="flex gap-1.5 p-1 rounded-xl border mb-3 flex-shrink-0" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
-          {[
+          {(
+            [
             { key: "users", label: `Hesap & Rozet (${allUsers.length})` },
             { key: "announce", label: "Bildirim Gönder" },
             { key: "jobs", label: `İlanlar (${jobs.length})` },
             { key: "reports", label: pendingReports ? `Şikayetler (${pendingReports})` : "Şikayetler" },
-          ].map((t) => (
+            ] satisfies { key: typeof activeTab; label: string }[]
+          ).map((t) => (
             <button
               key={t.key}
-              onClick={() => setActiveTab(t.key as any)}
+              onClick={() => setActiveTab(t.key)}
               className="flex-1 py-2 rounded-lg cursor-pointer transition"
               style={{
                 background: activeTab === t.key ? COLORS.white : "transparent",

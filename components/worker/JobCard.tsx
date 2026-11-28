@@ -1,4 +1,5 @@
 import { MapPin, Star, ChevronRight, Heart, Zap, CheckCircle2, Navigation, Users } from "lucide-react";
+import type { Job } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { formatDistance } from "@/lib/geo";
 import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
@@ -11,18 +12,19 @@ export function JobCard({
   onQuickApply,
   applied = false,
 }: {
-  job: any;
+  // Ana akışta mesafe kullanıcının konumundan hesaplanır (distanceComputed); diğer listelerde yoktur.
+  job: Job & { distanceComputed?: boolean };
   // Bu ilana başvurulmuş mu (kart rozetinde ve hızlı başvuruda kullanılır).
   applied?: boolean;
   isFavorite: boolean;
   onToggleFavorite: (id: number) => void;
   onOpen: () => void;
-  onQuickApply?: (job: any) => void;
+  onQuickApply?: (job: Job) => void;
 }) {
   // Gerçek mesafe (0015); bilinmiyorsa -1 gelir ve gösterilmez. (Önceki "%X Uyumlu" etiketi uydurmaydı.)
   // distanceComputed: ana ekranda kullanıcının konumundan hesaplandı (veritabanındaki distance_km sabit 0'dır).
-  const distance = job.distanceComputed === true && typeof job.distanceKm === "number" ? job.distanceKm : null;
-  const capacity = typeof job.capacity === "number" && job.capacity > 1 ? job.capacity : null;
+  const distance = job.distanceComputed === true ? job.distanceKm : null;
+  const capacity = job.capacity > 1 ? job.capacity : null;
 
   return (
     <div className="relative w-full h-full flex flex-col rounded-2xl p-4 border" style={{ background: COLORS.white, borderColor: COLORS.border, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>

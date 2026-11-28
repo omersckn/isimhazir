@@ -1,5 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { AssignmentSummaryRow, CheckInResult, PaymentCardRow } from "@/types/database";
 import type { CardBrand, JobAssignment, PaymentCard } from "@/types";
 
@@ -87,7 +87,7 @@ export async function employerSendPayout(assignmentId: number, cardId: number): 
 
 // Sunucudaki doğrulama mesajları (22023 / P0002) kullanıcıya olduğu gibi gösterilir.
 export function assignmentErrorMessage(error: unknown, fallback: string): string {
-  if (isSchemaOutdatedError(error)) return "Bu işlem için 0011 migration'ı gerekli";
+  if (isSchemaOutdatedError(error)) return schemaOutdatedMessage("0011");
   const e = error as { code?: string; message?: string } | null;
   if ((e?.code === "22023" || e?.code === "P0002") && e.message) return e.message;
   return fallback;
@@ -211,10 +211,10 @@ export function cardSaveErrorMessage(error: unknown): string {
   const e = error as { code?: string; message?: string } | null;
   // Geliştirici konsolunda ham hata da görünsün.
   console.error("payment_cards insert failed", error);
-  if (isSchemaOutdatedError(error)) return "Veritabanı güncel değil: SQL Editor'de 0011 migration'ını çalıştırın.";
+  if (isSchemaOutdatedError(error)) return schemaOutdatedMessage("0011");
   switch (e?.code) {
     case "42501":
-      return "Kart kaydetme izni reddedildi (42501). Çıkış yapıp tekrar giriş yap; sürerse SQL Editor'de 0011'deki payment_cards yetki ve politika satırlarını yeniden çalıştır.";
+      return "Kart kaydetme izni reddedildi. Çıkış yapıp tekrar giriş yap.";
     case "23514":
       return `Kart bilgisi veritabanı kuralına uymadı (23514)${e.message ? `: ${e.message}` : ""}`;
     case "23503":

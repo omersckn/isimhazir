@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { Bell, Star, CheckCircle2, X, Heart, CalendarPlus, Trash2, Mail } from "lucide-react";
 import type {
   AccountType,
@@ -19,12 +19,20 @@ import type {
   ToastState,
   UserProfile,
 } from "@/types";
-import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
+import {
+  MODE_STORAGE_KEY,
+  getStoredDarkMode,
+  purgeLegacyData,
+  safeGetItem,
+  safeSetItem,
+  setStoredDarkMode,
+  subscribeTheme,
+} from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { birthDateErrorMessage, birthDateIssue, birthDateIssueMessage } from "@/lib/age";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
 import { getProfile, updateProfile, withdrawBalance } from "@/lib/services/profiles";
-import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
+import { createJob, deleteJob, getJob, listJobs } from "@/lib/services/jobs";
 import { AlreadyAppliedError, applicationErrorMessage, applyToJob, listMyApplications, withdrawApplication } from "@/lib/services/applications";
 import { payoutErrorMessage } from "@/lib/services/payouts";
 import { listMyNotifications, markNotificationsRead, sendSystemNotification, subscribeToNotifications } from "@/lib/services/notifications";
@@ -35,9 +43,10 @@ import { acceptInvitation, declineInvitation, invitationErrorMessage, listMyInvi
 import { assignmentErrorMessage, completedAssignments, listMyAssignments, paidPayouts, workerCheckIn, workerCompleteWork } from "@/lib/services/assignments";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
 import { listMyGivenReviews, listReviewsFor, reviewErrorMessage, submitReview } from "@/lib/services/reviews";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import { blockErrorMessage, isBlockedError, isHiddenUser, refreshBlocks, resetBlocks, useBlocks } from "@/lib/services/blocks";
 import { resizeImage } from "@/lib/utils";
+import { downloadIcs } from "@/lib/calendar";
 import { ModeratorPanelModal } from "@/components/admin/ModeratorPanelModal";
 import { EmployerDashboard } from "@/components/employer/EmployerDashboard";
 import { LoginScreen } from "@/components/auth/LoginScreen";
@@ -46,9 +55,8 @@ import { SplashScreen } from "@/components/auth/SplashScreen";
 import { UserTypeScreen } from "@/components/auth/UserTypeScreen";
 import { WalletModal } from "@/components/profile/WalletModal";
 import { WorkerProfileScreen } from "@/components/profile/WorkerProfileScreen";
-import { EditProfileScreen } from "@/components/settings/EditProfileScreen";
+import { EditProfileScreen, type ProfileFormValues } from "@/components/settings/EditProfileScreen";
 import { IdentityVerificationScreen } from "@/components/settings/IdentityVerificationScreen";
-import { LanguageNotificationScreen } from "@/components/settings/LanguageNotificationScreen";
 import { PaymentMethodsScreen } from "@/components/settings/PaymentMethodsScreen";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { DeleteAccountSheet } from "@/components/settings/DeleteAccountSheet";
@@ -56,7 +64,7 @@ import { LegalSheet } from "@/components/legal/LegalSheet";
 import { SupportCenterScreen } from "@/components/settings/SupportCenterScreen";
 import { BlockedUsersScreen } from "@/components/blocks/BlockedUsersList";
 import { Toast } from "@/components/ui/Toast";
-import { ApplicationsScreen } from "@/components/worker/ApplicationsScreen";
+import { ApplicationsScreen, type ApplicationsTab } from "@/components/worker/ApplicationsScreen";
 import { ApplicationSuccessScreen } from "@/components/worker/ApplicationSuccessScreen";
 import { ChatDetailScreen } from "@/components/chat/ChatDetailScreen";
 import { JobDetailScreen } from "@/components/worker/JobDetailScreen";
@@ -92,7 +100,7 @@ const homeScreenFor = (profile: UserProfile) => {
 
 export default function App() {
   const [screen, setScreen] = useState("splash");
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const isDarkMode = useSyncExternalStore(subscribeTheme, getStoredDarkMode, () => false);
   // Giriş/kayıt ekranının hangi hesap tipi için açıldığı.
   const [loginType, setLoginType] = useState<AccountType>("worker");
   const [user, setUser] = useState<UserProfile>(EMPTY_USER);
@@ -101,7 +109,7 @@ export default function App() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
 
-  const [activeJob, setActiveJob] = useState<any>(null);
+  const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [activeChat, setActiveChat] = useState<Conversation | null>(null);
   // Sohbetten geri dönülecek ekran (Mesajlar veya ilan detayı).
   const [chatBackScreen, setChatBackScreen] = useState("messages");
@@ -110,7 +118,7 @@ export default function App() {
   const [conversationsError, setConversationsError] = useState<string | null>(null);
   const openingChat = useRef(false);
   // Başvurularım ekranının sekmesi: pending | history | saved | offers
-  const [applicationsTab, setApplicationsTab] = useState("pending");
+  const [applicationsTab, setApplicationsTab] = useState<ApplicationsTab>("pending");
   // İlan detayından geri dönülecek ekran.
   const [jobBackScreen, setJobBackScreen] = useState("workerHome");
   const [offers, setOffers] = useState<JobOffer[]>([]);
@@ -236,7 +244,7 @@ export default function App() {
         if (conversationsVersion.current !== version) return;
         setConversationsError(
           isSchemaOutdatedError(err)
-            ? "Veritabanı güncel değil: SQL Editor'de 0007 migration'ını çalıştırın."
+            ? schemaOutdatedMessage("0007")
             : "Bağlantını kontrol edip tekrar dene.",
         );
       })
@@ -257,7 +265,7 @@ export default function App() {
       .catch((err) => {
         if (offersVersion.current !== version) return;
         setOffersError(
-          isSchemaOutdatedError(err) ? "Veritabanı güncel değil: SQL Editor'de 0005 migration'ını çalıştırın." : "Bağlantını kontrol edip tekrar dene.",
+          isSchemaOutdatedError(err) ? schemaOutdatedMessage("0005") : "Bağlantını kontrol edip tekrar dene.",
         );
       })
       .finally(() => {
@@ -317,7 +325,6 @@ export default function App() {
 
   useEffect(() => {
     purgeLegacyData();
-    if (safeGetItem(THEME_STORAGE_KEY) === "dark") setIsDarkMode(true);
   }, []);
 
   // Oturum açılınca (giriş veya geri yükleme) verileri getir.
@@ -477,11 +484,10 @@ export default function App() {
   const unreadMessageCount = visibleConversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
   const toggleDarkMode = (val: boolean) => {
-    setIsDarkMode(val);
-    safeSetItem(THEME_STORAGE_KEY, val ? "dark" : "light");
+    setStoredDarkMode(val);
   };
 
-  const openJob = (job: any, backScreen = "workerHome") => {
+  const openJob = (job: Job, backScreen = "workerHome") => {
     setActiveJob(job);
     setJobBackScreen(backScreen);
     setScreen("jobDetail");
@@ -632,7 +638,7 @@ export default function App() {
         isBlockedError(err)
           ? blockErrorMessage(err, "Bu kullanıcıyla mesajlaşamazsın.")
           : isSchemaOutdatedError(err)
-          ? "Mesajlaşma için 0007 migration'ı gerekli"
+          ? schemaOutdatedMessage("0007")
           : code === "42501"
             ? "Bu ilan için mesaj gönderilemiyor"
             : "Sohbet açılamadı, tekrar deneyin",
@@ -819,8 +825,32 @@ export default function App() {
     }
   };
 
-  const addToCalendar = (item: any) => {
-    showToast(`${item.title} takviminize eklendi!`, <CalendarPlus size={14} color="#FFFFFF" />);
+  // İş gününü .ics dosyası olarak indirir; takvim uygulaması etkinliği eklemeyi önerir.
+  // İlan yayından kalkmış olabileceği için akıştaki listede yoksa tek ilan sorgulanır (başvuran görebilir).
+  const addToCalendar = async (app: Application) => {
+    try {
+      const job = jobs.find((j) => j.id === app.jobId) ?? (await getJob(app.jobId));
+      const start = job?.startsAt ? new Date(job.startsAt) : null;
+      if (!job || !start) {
+        showToast("Bu ilanda takvime eklenecek tarih bilgisi yok", errorIcon);
+        return;
+      }
+      const end = job.endsAt ? new Date(job.endsAt) : new Date(start.getTime() + 8 * 3600_000);
+      downloadIcs(
+        {
+          uid: `job-${job.id}-app-${app.id}@isimhazir`,
+          title: `${job.title} · ${job.company}`,
+          location: job.location,
+          description: `${job.hours} · ${job.pay}`,
+          start,
+          end,
+        },
+        `is-gunu-${job.id}.ics`,
+      );
+      showToast("Takvim dosyası indirildi; açarak etkinliği ekleyebilirsin", <CalendarPlus size={14} color="#FFFFFF" />);
+    } catch {
+      showToast("Takvim dosyası oluşturulamadı", errorIcon);
+    }
   };
 
   // Arayüzü hemen güncelle, ardından kaydet; kayıt başarısızsa sunucudaki hâle dön.
@@ -883,15 +913,7 @@ export default function App() {
     }
   };
 
-  const updateUser = async (patch: {
-    name: string;
-    email: string;
-    phone: string;
-    bio: string;
-    headline: string;
-    location: string;
-    birthDate: string;
-  }): Promise<boolean> => {
+  const updateUser = async (patch: ProfileFormValues): Promise<boolean> => {
     const { email, headline, location, birthDate, ...rest } = patch;
     // Unvan/konum yalnızca değiştiyse gönderilir (0008 çalıştırılmamış veritabanında diğer alanlar yine kaydedilsin).
     const fields: ProfilePatch = { ...rest };
@@ -992,8 +1014,6 @@ export default function App() {
       edit: "settingsEditProfile",
       identity: "settingsIdentity",
       payment: "settingsPayment",
-      language: "settingsLangNotif",
-      notif: "settingsLangNotif",
       support: "settingsSupport",
       blocked: "settingsBlocked",
     };
@@ -1235,7 +1255,6 @@ export default function App() {
         {screen === "settingsPayment" && user.id && (
           <PaymentMethodsScreen userId={user.id} defaultHolder={user.name} onBack={() => setScreen("settings")} showToast={showToast} />
         )}
-        {screen === "settingsLangNotif" && <LanguageNotificationScreen onBack={() => setScreen("settings")} />}
         {screen === "settingsSupport" && <SupportCenterScreen onBack={() => setScreen("settings")} />}
         {screen === "settingsBlocked" && (
           <BlockedUsersScreen onBack={() => setScreen("settings")} onToast={(msg, ok) => showToast(msg, ok ? okIcon : errorIcon)} />

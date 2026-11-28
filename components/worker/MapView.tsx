@@ -1,3 +1,4 @@
+import type { Job } from "@/types";
 import { COLORS } from "@/lib/theme";
 
 const PIN_POSITIONS = [
@@ -7,7 +8,7 @@ const PIN_POSITIONS = [
   { left: "78%", top: "56%" },
 ];
 
-export function MapView({ jobs, onOpenJob }: { jobs: any[]; onOpenJob: (job: any) => void }) {
+export function MapView({ jobs, onOpenJob }: { jobs: Job[]; onOpenJob: (job: Job) => void }) {
   const pins = jobs.slice(0, 4);
   return (
     <div className="rounded-2xl relative overflow-hidden border" style={{ height: 340, background: COLORS.bg, borderColor: COLORS.border }}>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Briefcase, Star, Heart, CalendarPlus, Mail, Undo2, Loader2, XCircle, ReceiptText } from "lucide-react";
-import type { Application, JobAssignment, JobOffer } from "@/types";
+import type { Application, Job, JobAssignment, JobOffer, JobRating } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { completedAssignments } from "@/lib/services/assignments";
 import { BottomNav } from "@/components/ui/BottomNav";
@@ -11,6 +11,44 @@ import { WorkerAssignmentCard } from "@/components/worker/WorkerAssignmentCard";
 import { RatingModal } from "@/components/worker/RatingModal";
 import { StatusBadge } from "@/components/worker/StatusBadge";
 import { ReceiptSheet } from "@/components/ui/ReceiptSheet";
+
+export type ApplicationsTab = "pending" | "approved" | "history" | "saved" | "offers";
+
+// Geçmiş İşlerim satırı: iş kaydından (job_assignments) türetilir; id iş kaydının id'sidir.
+type HistoryItem = { id: number; title: string; company: string; date: string };
+type ListItem = Application | HistoryItem;
+const isApplication = (item: ListItem): item is Application => "rawStatus" in item;
+
+export interface ApplicationsScreenProps {
+  jobs: Job[];
+  applications: Application[];
+  unreadCount: number;
+  messageCount?: number;
+  onNavigate: (key: string) => void;
+  jobRatings: Record<number, JobRating>;
+  onRateJob: (assignmentId: number, rating: JobRating) => Promise<boolean>;
+  favorites: Record<number, boolean>;
+  onToggleFavorite: (jobId: number) => void;
+  onOpenJob: (job: Job) => void;
+  onQuickApply?: (job: Job) => void;
+  onAddToCalendar: (application: Application) => void;
+  tab: ApplicationsTab;
+  onTabChange: (tab: ApplicationsTab) => void;
+  offers?: JobOffer[];
+  offersLoading?: boolean;
+  offersError?: string | null;
+  busyOfferIds?: Set<number>;
+  onOpenOfferJob: (job: Job) => void;
+  onAcceptOffer: (offer: JobOffer) => void;
+  onDeclineOffer: (offer: JobOffer) => void;
+  assignments?: JobAssignment[];
+  assignmentsLoading?: boolean;
+  busyAssignmentIds?: Set<number>;
+  onCheckIn: (assignment: JobAssignment, code: string) => void;
+  onCompleteWork: (assignment: JobAssignment) => void;
+  onWithdrawApplication?: (application: Application) => void;
+  withdrawingIds?: Set<number>;
+}
 
 export function ApplicationsScreen({
   jobs,
@@ -44,29 +82,29 @@ export function ApplicationsScreen({
   // Bekleyen başvuruyu geri çekme (0014).
   onWithdrawApplication,
   withdrawingIds,
-}: any) {
-  const assignmentByApp = new Map<number, JobAssignment>((assignments as JobAssignment[]).map((a) => [a.applicationId, a]));
-  const pendingOfferCount = (offers as JobOffer[]).filter((o) => o.status === "pending" && o.job?.isActive).length;
-  const appliedJobIds = new Set<number>((applications as Application[]).map((a) => a.jobId));
-  const [ratingTarget, setRatingTarget] = useState<any>(null);
+}: ApplicationsScreenProps) {
+  const assignmentByApp = new Map<number, JobAssignment>(assignments.map((a) => [a.applicationId, a]));
+  const pendingOfferCount = offers.filter((o) => o.status === "pending" && o.job?.isActive).length;
+  const appliedJobIds = new Set<number>(applications.map((a) => a.jobId));
+  const [ratingTarget, setRatingTarget] = useState<HistoryItem | null>(null);
   const [receiptTarget, setReceiptTarget] = useState<JobAssignment | null>(null);
   // Geçmiş işler gerçek iş kayıtlarından (job_assignments) gelir; değerlendirme anahtarı iş kaydının id'sidir.
-  const history = completedAssignments(assignments as JobAssignment[]).map((a) => ({
+  const history: HistoryItem[] = completedAssignments(assignments).map((a) => ({
     id: a.id,
     title: a.jobTitle,
     company: a.jobCompany,
     date: a.jobDate,
   }));
   // Sekmeler: Bekleyen (yalnızca 'İnceleniyor') · Onaylanan (süren işler) · Geçmiş İşlerim (tamamlanan + sonuçlanmayan).
-  const apps = applications as Application[];
-  const completedAppIds = new Set(completedAssignments(assignments as JobAssignment[]).map((a) => a.applicationId));
+  const apps = applications;
+  const completedAppIds = new Set(completedAssignments(assignments).map((a) => a.applicationId));
   const pendingApps = apps.filter((a) => a.rawStatus === "İnceleniyor");
   const approvedApps = apps.filter((a) => a.rawStatus === "approved" && !completedAppIds.has(a.id));
   const rejectedApps = apps.filter((a) => a.rawStatus === "rejected");
   const [confirmWithdrawId, setConfirmWithdrawId] = useState<number | null>(null);
-  const list: any[] = tab === "pending" ? pendingApps : tab === "approved" ? approvedApps : history;
+  const list: ListItem[] = tab === "pending" ? pendingApps : tab === "approved" ? approvedApps : history;
   const showRejected = tab === "history" && rejectedApps.length > 0;
-  const savedJobs = jobs.filter((j: any) => favorites[j.id]);
+  const savedJobs = jobs.filter((j) => favorites[j.id]);
 
   return (
     <div className="w-full h-full flex flex-col relative" style={{ background: COLORS.bg }}>
@@ -76,13 +114,15 @@ export function ApplicationsScreen({
       </div>
 
       <div className="px-6 mt-4 flex gap-1.5 overflow-x-auto no-scrollbar">
-        {[
+        {(
+          [
           { key: "pending", label: `Bekleyen (${pendingApps.length})` },
           { key: "approved", label: `Onaylanan (${approvedApps.length})` },
           { key: "history", label: "Geçmiş İşlerim" },
           { key: "saved", label: "Kaydedilenler" },
           { key: "offers", label: "Gelen Teklifler", badge: pendingOfferCount },
-        ].map((t) => {
+          ] satisfies { key: ApplicationsTab; label: string; badge?: number }[]
+        ).map((t) => {
           const active = tab === t.key;
           return (
             <button
@@ -93,7 +133,7 @@ export function ApplicationsScreen({
               style={{ background: active ? COLORS.primary : COLORS.white, color: active ? "#FFFFFF" : COLORS.muted, fontFamily: "Poppins", fontWeight: 600, fontSize: 11 }}
             >
               {t.label}
-              {t.badge ? (
+              {"badge" in t && t.badge ? (
                 <span
                   className="min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center"
                   style={{ background: active ? "#FFFFFF" : "#EF4444", color: active ? COLORS.primary : "#FFFFFF", fontFamily: "Poppins", fontWeight: 700, fontSize: 9 }}
@@ -129,7 +169,7 @@ export function ApplicationsScreen({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-3 items-start">
-              {(offers as JobOffer[]).map((offer) => (
+              {offers.map((offer) => (
                 <JobOfferCard
                   key={offer.id}
                   offer={offer}
@@ -155,7 +195,7 @@ export function ApplicationsScreen({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3 md:gap-x-3 items-stretch">
-            {savedJobs.map((job: any) => (
+            {savedJobs.map((job) => (
               <JobCard key={job.id} job={job} applied={appliedJobIds.has(job.id)} isFavorite={true} onToggleFavorite={onToggleFavorite} onOpen={() => onOpenJob(job)} onQuickApply={onQuickApply} />
             ))}
             </div>
@@ -185,7 +225,7 @@ export function ApplicationsScreen({
           </div>
         ) : (
           <>
-          {list.map((item: any) =>
+          {list.map((item) =>
             tab === "approved" && assignmentByApp.has(item.id) ? (
               <WorkerAssignmentCard
                 key={item.id}
@@ -201,13 +241,13 @@ export function ApplicationsScreen({
                   <div style={{ fontFamily: "Poppins", fontWeight: 600, fontSize: 14, color: COLORS.secondary }}>{item.title}</div>
                   <div style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 12, color: COLORS.muted }}>{item.company}</div>
                 </div>
-                <StatusBadge status={tab === "history" ? "Tamamlandı" : item.status} />
+                <StatusBadge status={isApplication(item) ? item.status : "Tamamlandı"} />
               </div>
               <div className="flex items-center justify-between mt-1">
                 <span style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.textLight }}>{item.date}</span>
               </div>
 
-              {tab === "pending" && onWithdrawApplication && (
+              {tab === "pending" && onWithdrawApplication && isApplication(item) && (
                 <button
                   onClick={() => {
                     if (confirmWithdrawId === item.id) {
@@ -234,7 +274,7 @@ export function ApplicationsScreen({
                 </button>
               )}
 
-              {tab === "approved" && item.status === "Kabul Edildi" && (
+              {tab === "approved" && isApplication(item) && item.rawStatus === "approved" && (
                 <button
                   onClick={() => onAddToCalendar(item)}
                   className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl cursor-pointer"
@@ -245,7 +285,7 @@ export function ApplicationsScreen({
               )}
 
               {tab === "history" && (() => {
-                const assignment = (assignments as JobAssignment[]).find((a) => a.id === item.id);
+                const assignment = assignments.find((a) => a.id === item.id);
                 return assignment ? (
                   <button
                     onClick={() => setReceiptTarget(assignment)}
@@ -258,6 +298,7 @@ export function ApplicationsScreen({
               })()}
 
               {tab === "history" &&
+                !isApplication(item) &&
                 (jobRatings[item.id] ? (
                   <div className="flex items-center gap-1.5 mt-2 pt-2" style={{ borderTop: `1px solid ${COLORS.border}` }}>
                     <Star size={14} color={COLORS.accent} fill={COLORS.accent} />
@@ -317,7 +358,7 @@ export function ApplicationsScreen({
           title={`${ratingTarget.company} işletmesini değerlendir`}
           subtitle={ratingTarget.title}
           initial={jobRatings[ratingTarget.id]}
-          onSubmit={async (stars: number, review: string) => {
+          onSubmit={async (stars, review) => {
             if (await onRateJob(ratingTarget.id, { rating: stars, review })) setRatingTarget(null);
           }}
         />

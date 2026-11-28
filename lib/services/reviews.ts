@@ -1,5 +1,5 @@
 import { getSupabase } from "@/lib/supabase/client";
-import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { isSchemaOutdatedError, schemaOutdatedMessage } from "@/lib/services/errors";
 import type { ReviewListRow } from "@/types/database";
 import type { JobRating, Review } from "@/types";
 
@@ -53,7 +53,7 @@ export async function submitReview(assignmentId: number, rating: number, comment
 }
 
 export function reviewErrorMessage(error: unknown, fallback: string): string {
-  if (isSchemaOutdatedError(error)) return "Değerlendirmeler için 0012 migration'ı gerekli";
+  if (isSchemaOutdatedError(error)) return schemaOutdatedMessage("0012");
   const e = error as { code?: string; message?: string } | null;
   if ((e?.code === "22023" || e?.code === "P0002") && e.message) return e.message;
   return fallback;

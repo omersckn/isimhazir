@@ -7,6 +7,8 @@ import { formatAmount } from "@/lib/services/assignments";
 import { fieldStyle } from "@/components/settings/styles";
 import { WorkSteps } from "@/components/ui/WorkSteps";
 import { OutlineButton, PrimaryButton, font } from "@/components/employer/ui";
+import { simLabel } from "@/components/ui/SimulationNotice";
+import { IS_PAYMENT_SIMULATION } from "@/lib/config";
 
 // Transfer kilitliyse nedeni.
 export function payoutLockReason(a: JobAssignment): string | null {
@@ -165,7 +167,7 @@ export function AssignmentPanel({
         <div className="rounded-xl p-3 flex items-start gap-2" style={{ background: "rgba(16,185,129,0.1)" }}>
           <CheckCircle2 size={15} color={COLORS.success} className="flex-shrink-0 mt-0.5" />
           <div style={{ ...font(500, 11, COLORS.success), lineHeight: 1.55 }}>
-            {formatAmount(a.amount)} transfer edildi · {a.cardBrand} •••• {a.cardLast4}
+            {formatAmount(a.amount)} {IS_PAYMENT_SIMULATION ? "test transferi kaydedildi" : "transfer edildi"} · {a.cardBrand} •••• {a.cardLast4}
             {a.payoutRef ? ` · ${a.payoutRef}` : ""}
           </div>
         </div>
@@ -173,7 +175,7 @@ export function AssignmentPanel({
         <div className="rounded-xl p-3 border flex flex-col gap-2" style={{ background: COLORS.white, borderColor: lockReason ? COLORS.border : "rgba(16,185,129,0.45)" }}>
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5" style={font(600, 12)}>
-              <CreditCard size={14} color={lockReason ? COLORS.textLight : COLORS.success} /> Ödeme Transferi
+              <CreditCard size={14} color={lockReason ? COLORS.textLight : COLORS.success} /> {simLabel("Ödeme Transferi")}
             </span>
             <span style={font(700, 13, lockReason ? COLORS.muted : COLORS.success)}>{formatAmount(a.amount)}</span>
           </div>
@@ -183,7 +185,7 @@ export function AssignmentPanel({
             </div>
           )}
           <PrimaryButton onClick={onOpenPayout} disabled={!!lockReason || busy} tone="success">
-            {lockReason ? <Lock size={14} /> : <CreditCard size={14} />} Kayıtlı Kart ile Transferi Gönder
+            {lockReason ? <Lock size={14} /> : <CreditCard size={14} />} {simLabel("Kayıtlı Kart ile Transferi Gönder")}
           </PrimaryButton>
         </div>
       )}

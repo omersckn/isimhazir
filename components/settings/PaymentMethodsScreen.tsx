@@ -15,6 +15,7 @@ import {
 import { fieldLabelStyle, fieldStyle } from "@/components/settings/styles";
 import { SubScreenHeader } from "@/components/settings/SubScreenHeader";
 import { StatusBar } from "@/components/ui/StatusBar";
+import { SimulationNotice } from "@/components/ui/SimulationNotice";
 
 const font = (weight: number, size: number, color: string = COLORS.secondary) => ({ fontFamily: "Poppins", fontWeight: weight, fontSize: size, color });
 
@@ -94,8 +95,10 @@ export function PaymentMethodsScreen({ userId, defaultHolder, onBack, showToast 
 
       <div className="flex-1 overflow-y-auto px-6 mt-5 pb-10">
         <div style={{ ...font(400, 11, COLORS.textLight), lineHeight: 1.5, marginBottom: 12 }}>
-          Cüzdanındaki bakiye, ilk sıradaki IBAN&apos;a aktarılır. IBAN&apos;ın yalnızca sana görünür. Ödeme altyapısı test aşamasında; gerçek banka
-          transferi yapılmaz.
+          Cüzdanındaki bakiye, ilk sıradaki IBAN&apos;a aktarılır. IBAN&apos;ın yalnızca sana görünür.
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <SimulationNotice compact text="IBAN'a çekim yalnızca kayıt altına alınır; bankana para gönderilmez." />
         </div>
 
         {loadError && <div style={{ ...font(500, 12, "#EF4444"), marginBottom: 12 }}>{loadError}</div>}

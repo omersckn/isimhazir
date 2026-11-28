@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
 import { DeletionRequestForm } from "@/components/account/DeletionRequestForm";
 import { LegalFooter } from "@/components/legal/LegalPage";
+import { SUPPORT_EMAIL } from "@/lib/config";
 
 // Mağaza formlarında (Google Play "hesap silme URL'si", App Store destek sayfası) gösterilen herkese açık sayfa.
 export const metadata: Metadata = {
-  title: "Hesap Silme | İşimHazır",
+  title: "Hesap Silme",
   description: "İşimHazır hesabını ve verilerini nasıl silebileceğini öğren veya silme talebi gönder.",
 };
-
-const SUPPORT_EMAIL = "destek@isimhazir.com";
 
 const h2 = { fontFamily: "Poppins", fontWeight: 700, fontSize: 16, color: COLORS.secondary, marginTop: 28, marginBottom: 8 } as const;
 const p = { fontFamily: "Poppins", fontSize: 14, color: COLORS.secondary, lineHeight: 1.7 } as const;
