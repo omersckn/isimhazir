@@ -11,7 +11,8 @@ export function IdentityVerificationScreen({ verified, onBack }: { verified: boo
     <div className="w-full h-full flex flex-col md:px-24" style={{ background: COLORS.bg }}>
       <StatusBar />
       <SubScreenHeader title="Kimlik Doğrulama" onBack={onBack} />
-      <div className="flex-1 flex flex-col items-center justify-center px-10" style={{ marginTop: -40 }}>
+      {/* Optik ortalama için negatif üst margin yerine alt boşluk: negatif margin içeriği başlığın üstüne bindirip geri butonunun tıklamasını yutuyordu. */}
+      <div className="flex-1 flex flex-col items-center justify-center px-10 pb-10">
         <div className="w-24 h-24 rounded-full flex items-center justify-center mb-6" style={{ background: verified ? "rgba(16,185,129,0.15)" : "rgba(148,163,184,0.15)" }}>
           {verified ? (
             <CheckCircle2 size={56} color={COLORS.success} strokeWidth={1.6} />
