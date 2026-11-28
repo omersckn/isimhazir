@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, ShieldAlert } from "lucide-react";
+import { MIN_BIRTH_YEAR, birthDateIssue, birthDateIssueMessage, todayIso } from "@/lib/age";
 import { COLORS } from "@/lib/theme";
 import { SKILL_POOL } from "@/data/skills";
 import { fieldLabelStyle, fieldStyle } from "@/components/settings/styles";
@@ -14,10 +15,17 @@ export function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, o
   const [bio, setBio] = useState(user.bio || "");
   const [headline, setHeadline] = useState(user.headline || "");
   const [location, setLocation] = useState(user.location || "");
+  const [birthDate, setBirthDate] = useState<string>(user.birthDate || "");
   const [saved, setSaved] = useState(false);
 
+  // Kayıtlı tarih boşaltılamaz; yeni/değişen tarih geçerli ve 18 yaş üstü olmalı (veritabanı da reddeder, 0019).
+  const birthChanged = birthDate !== (user.birthDate || "");
+  const birthIssue = birthChanged ? birthDateIssue(birthDate) : null;
+  const saveDisabled = !!birthIssue;
+
   const handleSave = async () => {
-    const ok = await onUpdateUser({ name: name.trim() || user.name, email, phone, bio, headline, location });
+    if (saveDisabled) return;
+    const ok = await onUpdateUser({ name: name.trim() || user.name, email, phone, bio, headline, location, birthDate });
     if (ok) {
       setSaved(true);
       setTimeout(() => setSaved(false), 2200);
@@ -49,6 +57,32 @@ export function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, o
           <div>
             <div style={fieldLabelStyle}>Telefon Numarası</div>
             <input value={phone} onChange={(e) => setPhone(e.target.value)} style={fieldStyle} />
+          </div>
+          <div>
+            <div style={fieldLabelStyle}>Doğum Tarihi</div>
+            <input
+              type="date"
+              value={birthDate}
+              onChange={(e) => setBirthDate(e.target.value)}
+              min={`${MIN_BIRTH_YEAR}-01-01`}
+              max={todayIso()}
+              aria-invalid={!!birthIssue}
+              style={{ ...fieldStyle, borderColor: birthIssue ? "#F59E0B" : COLORS.border }}
+            />
+            {birthIssue ? (
+              <div role="alert" className="flex items-start gap-1.5 mt-2">
+                <ShieldAlert size={13} color="#B45309" className="shrink-0" style={{ marginTop: 2 }} />
+                <span style={{ fontFamily: "Poppins", fontWeight: 500, fontSize: 11, color: "#B45309", lineHeight: 1.5 }}>
+                  {birthDateIssueMessage(birthIssue)}
+                </span>
+              </div>
+            ) : (
+              !user.birthDate && (
+                <div className="mt-1.5" style={{ fontFamily: "Poppins", fontWeight: 400, fontSize: 11, color: COLORS.textLight, lineHeight: 1.5 }}>
+                  Platform yalnızca 18 yaş ve üzeri kullanıcılar içindir. Kaydedilen doğum tarihi sonradan silinemez.
+                </div>
+              )
+            )}
           </div>
         </div>
 
@@ -125,8 +159,9 @@ export function EditProfileScreen({ user, skills, onToggleSkill, onUpdateUser, o
 
         <button
           onClick={handleSave}
-          className="w-full py-3.5 rounded-xl mt-5 cursor-pointer"
-          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15 }}
+          disabled={saveDisabled}
+          className={`w-full py-3.5 rounded-xl mt-5 ${saveDisabled ? "cursor-not-allowed" : "cursor-pointer"}`}
+          style={{ background: COLORS.primary, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15, opacity: saveDisabled ? 0.5 : 1 }}
         >
           Kaydet
         </button>

@@ -21,6 +21,7 @@ import type {
 } from "@/types";
 import { MODE_STORAGE_KEY, THEME_STORAGE_KEY, purgeLegacyData, safeGetItem, safeSetItem } from "@/lib/storage";
 import { COLORS, FONT_IMPORT } from "@/lib/theme";
+import { birthDateErrorMessage, birthDateIssue, birthDateIssueMessage } from "@/lib/age";
 import { authErrorMessage, getSessionUserId, onSignedOut, requestEmailChange, signOut } from "@/lib/services/auth";
 import { getProfile, updateProfile, withdrawBalance } from "@/lib/services/profiles";
 import { createJob, deleteJob, listJobs } from "@/lib/services/jobs";
@@ -71,6 +72,7 @@ const EMPTY_USER: UserProfile = {
   avatar: null,
   headline: "",
   location: "",
+  birthDate: null,
   bio: "",
   skills: [],
   unlockedBadgeIds: [],
@@ -814,8 +816,8 @@ export default function App() {
     try {
       await updateProfile(id, patch);
       return true;
-    } catch {
-      showToast("Değişiklik kaydedilemedi", errorIcon);
+    } catch (err) {
+      showToast(birthDateErrorMessage(err) ?? "Değişiklik kaydedilemedi", errorIcon);
       refreshUser(id);
       return false;
     }
@@ -873,12 +875,23 @@ export default function App() {
     bio: string;
     headline: string;
     location: string;
+    birthDate: string;
   }): Promise<boolean> => {
-    const { email, headline, location, ...rest } = patch;
+    const { email, headline, location, birthDate, ...rest } = patch;
     // Unvan/konum yalnızca değiştiyse gönderilir (0008 çalıştırılmamış veritabanında diğer alanlar yine kaydedilsin).
     const fields: ProfilePatch = { ...rest };
     if (headline.trim() !== user.headline) fields.headline = headline.trim().slice(0, 80);
     if (location.trim() !== user.location) fields.location = location.trim().slice(0, 80);
+    // Doğum tarihi yalnızca değiştiyse gönderilir; boşaltılamaz, 18 yaş altına veya ileri tarihe çekilemez.
+    const nextBirthDate = birthDate.trim();
+    if (nextBirthDate !== (user.birthDate ?? "")) {
+      const issue = birthDateIssue(nextBirthDate);
+      if (issue) {
+        showToast(birthDateIssueMessage(issue), errorIcon);
+        return false;
+      }
+      fields.birthDate = nextBirthDate;
+    }
     const nextEmail = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(nextEmail)) {
       showToast("Geçerli bir e-posta adresi girin", errorIcon);

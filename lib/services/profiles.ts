@@ -1,6 +1,7 @@
 import { getSupabase } from "@/lib/supabase/client";
 import type { Database, ProfileRow } from "@/types/database";
 import type { ProfilePatch, UserProfile } from "@/types";
+import { assertValidBirthDate } from "@/lib/age";
 
 type ProfileUpdate = Database["public"]["Tables"]["profiles"]["Update"];
 
@@ -14,6 +15,7 @@ function toProfile(row: ProfileRow): UserProfile {
     avatar: row.avatar,
     headline: row.headline ?? "",
     location: row.location ?? "",
+    birthDate: row.birth_date ?? null,
     skills: row.skills,
     role: row.role,
     accountType: row.account_type === "employer" ? "employer" : "worker",
@@ -33,6 +35,7 @@ function toUpdate(patch: ProfilePatch): ProfileUpdate {
     avatar: patch.avatar,
     headline: patch.headline,
     location: patch.location,
+    birth_date: patch.birthDate,
     skills: patch.skills,
     role: patch.role,
     verified: patch.verified,
@@ -56,6 +59,8 @@ export async function listProfiles(): Promise<UserProfile[]> {
 }
 
 export async function updateProfile(id: string, patch: ProfilePatch): Promise<UserProfile> {
+  // Doğum tarihi silinemez ve 18 yaş altına / geçersiz tarihe çekilemez (veritabanı da reddeder, 0019).
+  if (patch.birthDate !== undefined) assertValidBirthDate(patch.birthDate ?? "");
   const { data, error } = await getSupabase().from("profiles").update(toUpdate(patch)).eq("id", id).select("*").single();
   if (error) throw error;
   return toProfile(data);

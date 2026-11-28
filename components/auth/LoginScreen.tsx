@@ -1,10 +1,11 @@
 import type React from "react";
 import { useState } from "react";
-import { ArrowLeft, Briefcase, User, Mail, Lock, X, Phone } from "lucide-react";
+import { ArrowLeft, Briefcase, User, Mail, Lock, X, Phone, Calendar, ShieldAlert } from "lucide-react";
 import type { AccountType } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { authErrorMessage, signIn, signUp } from "@/lib/services/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { MIN_AGE, MIN_BIRTH_YEAR, UNDERAGE_MESSAGE, birthDateIssue, birthDateIssueMessage, todayIso } from "@/lib/age";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { LegalSheet } from "@/components/legal/LegalSheet";
 import type { LegalDocKey } from "@/data/legal";
@@ -42,6 +43,7 @@ export function LoginScreen({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -60,13 +62,19 @@ export function LoginScreen({
     if (mode === "login") return !trimmedEmail || !password ? "Lütfen e-posta ve şifrenizi girin." : "";
     if (!name.trim() || !trimmedEmail || !password || !confirmPassword) return "Lütfen tüm alanları doldurun.";
     if (!/^\S+@\S+\.\S+$/.test(trimmedEmail)) return "Geçerli bir e-posta adresi girin.";
+    const birthIssue = birthDateIssue(birthDate);
+    if (birthIssue) return birthDateIssueMessage(birthIssue);
     if (password.length < 6) return "Şifre en az 6 karakter olmalıdır.";
     if (password !== confirmPassword) return "Girdiğiniz şifreler eşleşmiyor.";
     return "";
   };
 
+  // 18 yaş altı: kayıt butonu kilitlenir ve kalıcı uyarı gösterilir (sunucu da reddeder, 0019).
+  const isUnderage = mode === "signup" && birthDateIssue(birthDate) === "underage";
+  const submitDisabled = submitting || !isSupabaseConfigured || isUnderage;
+
   const handleSubmit = async () => {
-    if (submitting || !isSupabaseConfigured) return;
+    if (submitDisabled) return;
     setError("");
     setNotice("");
     const trimmedEmail = email.trim().toLowerCase();
@@ -82,7 +90,7 @@ export function LoginScreen({
       const userId =
         mode === "login"
           ? await signIn(trimmedEmail, password, accountType)
-          : await signUp({ name: name.trim(), email: trimmedEmail, phone: phone.trim(), password, accountType });
+          : await signUp({ name: name.trim(), email: trimmedEmail, phone: phone.trim(), password, birthDate, accountType });
       if (userId) {
         await onLogin(userId);
       } else {
@@ -194,6 +202,46 @@ export function LoginScreen({
             </div>
           )}
 
+          {mode === "signup" && (
+            <div>
+              <label
+                className="flex items-center gap-2 rounded-xl px-4 py-3 border"
+                style={{ background: COLORS.bg, borderColor: isUnderage ? "#F59E0B" : COLORS.border }}
+              >
+                <Calendar size={16} color={COLORS.textLight} />
+                <span className="shrink-0" style={{ fontFamily: "Poppins", fontSize: 13, color: COLORS.textLight }}>
+                  Doğum Tarihi
+                </span>
+                <input
+                  value={birthDate}
+                  onChange={(e) => {
+                    setBirthDate(e.target.value);
+                    if (error) setError("");
+                  }}
+                  onKeyDown={handleEnter}
+                  type="date"
+                  min={`${MIN_BIRTH_YEAR}-01-01`}
+                  max={todayIso()}
+                  aria-label="Doğum Tarihi"
+                  className="flex-1 min-w-0 bg-transparent outline-none w-full text-right"
+                  style={{ fontFamily: "Poppins", fontSize: 13, color: birthDate ? COLORS.secondary : COLORS.textLight }}
+                />
+              </label>
+              {!isUnderage && (
+                <div className="mt-1.5 px-1" style={{ fontFamily: "Poppins", fontSize: 11, color: COLORS.textLight, lineHeight: 1.5 }}>
+                  Platform yalnızca {MIN_AGE} yaş ve üzeri kullanıcılar içindir.
+                </div>
+              )}
+            </div>
+          )}
+
+          {isUnderage && (
+            <div role="alert" className="rounded-xl px-4 py-3 flex items-start gap-2" style={{ background: "rgba(245,158,11,0.12)", border: "1px solid #FCD34D" }}>
+              <ShieldAlert size={16} color="#B45309" className="shrink-0" style={{ marginTop: 1 }} />
+              <span style={{ fontFamily: "Poppins", fontSize: 12, color: "#B45309", fontWeight: 500, lineHeight: 1.45 }}>{UNDERAGE_MESSAGE}</span>
+            </div>
+          )}
+
           <div className="flex items-center gap-2 rounded-xl px-4 py-3 border" style={{ background: COLORS.bg, borderColor: COLORS.border }}>
             <Lock size={16} color={COLORS.textLight} />
             <input
@@ -248,9 +296,9 @@ export function LoginScreen({
       <div className="px-6 pb-8 pt-3">
         <button
           onClick={handleSubmit}
-          disabled={submitting || !isSupabaseConfigured}
-          className="w-full py-3.5 rounded-xl cursor-pointer"
-          style={{ background: copy.color, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15, opacity: submitting || !isSupabaseConfigured ? 0.7 : 1 }}
+          disabled={submitDisabled}
+          className={`w-full py-3.5 rounded-xl ${submitDisabled ? "cursor-not-allowed" : "cursor-pointer"}`}
+          style={{ background: copy.color, color: "#FFFFFF", fontFamily: "Poppins", fontWeight: 600, fontSize: 15, opacity: isUnderage ? 0.45 : submitDisabled ? 0.7 : 1 }}
         >
           {submitting ? "Lütfen bekleyin..." : mode === "login" ? "Giriş Yap" : accountType === "employer" ? "İşveren Hesabı Oluştur" : "İşçi Hesabı Oluştur"}
         </button>

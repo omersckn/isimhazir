@@ -17,6 +17,8 @@ export type ProfileRow = {
   role: "worker" | "admin";
   // 0006 öncesi veritabanlarında bulunmayabilir.
   account_type?: AccountType;
+  // 0019: YYYY-MM-DD; 0019 öncesi veritabanlarında yok, eski hesaplarda null olabilir.
+  birth_date?: string | null;
   verified: boolean;
   balance: number;
   unlocked_badge_ids: number[];

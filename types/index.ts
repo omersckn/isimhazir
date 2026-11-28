@@ -22,6 +22,8 @@ export interface UserProfile {
   // Kısa unvan/özet ve konum; işverenin İşçiler sekmesinde görünür.
   headline: string;
   location: string;
+  // YYYY-MM-DD. 18 yaş altı veya ileri tarih olamaz (0019); eski hesaplarda null olabilir.
+  birthDate: string | null;
   bio: string;
   skills: string[];
   unlockedBadgeIds: number[];

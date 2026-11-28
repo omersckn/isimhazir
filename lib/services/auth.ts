@@ -1,6 +1,7 @@
 import { getSupabase } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { AccountType } from "@/types/database";
+import { assertValidBirthDate, birthDateErrorMessage } from "@/lib/age";
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_credentials: "E-posta veya şifre hatalı. Lütfen tekrar deneyin.",
@@ -26,6 +27,8 @@ export class AccountTypeMismatchError extends Error {
 }
 
 export function authErrorMessage(error: unknown): string {
+  const birthDateMessage = birthDateErrorMessage(error);
+  if (birthDateMessage) return birthDateMessage;
   const code = (error as { code?: string } | null)?.code;
   return (code && ERROR_MESSAGES[code]) || "İşlem tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin.";
 }
@@ -53,18 +56,21 @@ export async function signIn(email: string, password: string, expected: AccountT
 
 // E-posta doğrulaması açıksa oturum oluşmaz ve null döner.
 // Hesap tipi kayıt verisiyle gönderilir; veritabanı yalnızca 'worker' / 'employer' kabul eder (0006).
+// Doğum tarihi (YYYY-MM-DD) zorunludur; 18 yaş altı kayıt burada ve veritabanında (0019) reddedilir.
 export async function signUp(input: {
   name: string;
   email: string;
   phone: string;
   password: string;
+  birthDate: string;
   accountType: AccountType;
 }): Promise<string | null> {
+  assertValidBirthDate(input.birthDate);
   const { data, error } = await getSupabase().auth.signUp({
     email: input.email,
     password: input.password,
     options: {
-      data: { name: input.name, phone: input.phone, account_type: input.accountType },
+      data: { name: input.name, phone: input.phone, birth_date: input.birthDate.trim(), account_type: input.accountType },
       emailRedirectTo: window.location.origin,
     },
   });
