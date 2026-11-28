@@ -5,6 +5,7 @@ import { COLORS } from "@/lib/theme";
 import { formatRating, listReviewsFor, reviewErrorMessage, summarizeReviews } from "@/lib/services/reviews";
 import { Avatar } from "@/components/ui/Avatar";
 import { ReportButton } from "@/components/reports/ReportSheet";
+import { isHiddenUser, useBlocks } from "@/lib/services/blocks";
 
 const font = (weight: number, size: number, color: string = COLORS.secondary) => ({ fontFamily: "Poppins", fontWeight: weight, fontSize: size, color });
 
@@ -92,7 +93,7 @@ function ReviewItem({ review }: { review: Review }) {
 
 // Özet (ortalama + dağılım) ve tüm yorumlar.
 export function ReviewList({
-  reviews,
+  reviews: allReviews,
   loading = false,
   error = null,
   emptyText = "Henüz değerlendirme yok.",
@@ -102,6 +103,9 @@ export function ReviewList({
   error?: string | null;
   emptyText?: string;
 }) {
+  // Engellenen (veya seni engelleyen) kişilerin yorumları gösterilmez (0020).
+  const blocks = useBlocks();
+  const reviews = blocks.hidden.size ? allReviews.filter((r) => !isHiddenUser(blocks, r.reviewerId)) : allReviews;
   if (loading) {
     return (
       <div className="flex flex-col gap-2" role="status" aria-busy="true">
@@ -152,5 +156,9 @@ export function useReviewsFor(userId: string | null | undefined, reloadKey = 0) 
   }, [userId, key]);
 
   const current = state?.key === key ? state : null;
-  return { reviews: current?.reviews ?? [], error: current?.error ?? null, loading: !!userId && !current };
+  // Özet (ortalama/sayı) de engellenenlerin yorumları olmadan hesaplansın.
+  const blocks = useBlocks();
+  const all = current?.reviews ?? [];
+  const reviews = blocks.hidden.size ? all.filter((r) => !isHiddenUser(blocks, r.reviewerId)) : all;
+  return { reviews, error: current?.error ?? null, loading: !!userId && !current };
 }

@@ -8,6 +8,7 @@ import { BottomSheet, Chip, font } from "@/components/employer/ui";
 import { ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
 import { formatRating, summarizeReviews } from "@/lib/services/reviews";
 import { ReportButton } from "@/components/reports/ReportSheet";
+import { BlockUserButton } from "@/components/blocks/BlockUserButton";
 
 function Stat({ icon: Icon, value, label, color }: { icon: React.ElementType; value: string; label: string; color: string }) {
   return (
@@ -189,8 +190,10 @@ export function WorkerProfileModal({
         </div>
       )}
 
-      <div className="mt-4 flex justify-center">
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4">
         <ReportButton targetType="profile" targetId={worker.id} ownerId={worker.id} subject={worker.name} label="Bu profili şikayet et" />
+        {/* Engellenince kart listeden anında kalkar; pencere de kapanır. */}
+        <BlockUserButton userId={worker.id} name={worker.name} onBlocked={onClose} />
       </div>
     </BottomSheet>
   );

@@ -25,7 +25,7 @@ const DANGER = "#EF4444";
 
 // Uygulama çerçevesi (app/page.tsx) içinde açılır; böylece kart/sheet içindeki tetikleyiciler
 // kapsayıcılarının sınırlarına hapsolmaz.
-function inAppFrame(node: React.ReactNode) {
+export function inAppFrame(node: React.ReactNode) {
   if (typeof document === "undefined") return null;
   const frame = document.getElementById("app-frame");
   return frame ? createPortal(node, frame) : node;

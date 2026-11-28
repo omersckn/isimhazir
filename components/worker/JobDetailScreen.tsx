@@ -1,6 +1,6 @@
 import type React from "react";
 import { useEffect, useState } from "react";
-import { ArrowLeft, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, CheckCircle2, Lock, EyeOff } from "lucide-react";
+import { ArrowLeft, Ban, MapPin, Clock, Star, Calendar, TrendingUp, ShieldCheck, CheckCircle2, Lock, EyeOff } from "lucide-react";
 import type { Business } from "@/types";
 import { getBusinessByOwner } from "@/lib/services/businesses";
 import { formatRating, summarizeReviews } from "@/lib/services/reviews";
@@ -13,13 +13,19 @@ import { AVG_MARKET_PAY } from "@/data/jobs";
 import { DifficultyBadge } from "@/components/ui/DifficultyBadge";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { ReportButton } from "@/components/reports/ReportSheet";
+import { BlockUserButton } from "@/components/blocks/BlockUserButton";
+import { isHiddenUser, useBlocks } from "@/lib/services/blocks";
 
-export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = false, isOwnJob = false }: any) {
-  // Başvur butonu durumu: kendi ilanı / zaten başvurulmuş / yayında değil → kilitli ve etiketli.
+export function JobDetailScreen({ job, onBack, onApply, onMessage, onBlocked, applied = false, isOwnJob = false }: any) {
+  // Başvur butonu durumu: kendi ilanı / zaten başvurulmuş / yayında değil / engelli → kilitli ve etiketli.
   const isActive = job.isActive !== false;
+  const blocks = useBlocks();
+  const blocked = !isOwnJob && isHiddenUser(blocks, job.ownerId);
   const applyState: { label: string; icon: React.ReactNode | null; disabled: boolean } = isOwnJob
     ? { label: "Kendi İlanın", icon: <Lock size={15} />, disabled: true }
-    : applied
+    : blocked
+      ? { label: "Kullanılamıyor", icon: <Ban size={15} />, disabled: true }
+      : applied
       ? { label: "Başvuruldu", icon: <CheckCircle2 size={16} />, disabled: true }
       : !isActive
         ? { label: "Yayında Değil", icon: <EyeOff size={15} />, disabled: true }
@@ -152,8 +158,9 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
             )}
           </div>
           {ownerId && !isOwnJob && (
-            <div className="mt-2 flex justify-end">
+            <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4">
               <ReportButton targetType="profile" targetId={ownerId} ownerId={ownerId} subject={job.company} label="İşvereni şikayet et" />
+              <BlockUserButton userId={ownerId} name={job.company} label="İşvereni engelle" onBlocked={onBlocked} />
             </div>
           )}
         </div>
@@ -209,7 +216,7 @@ export function JobDetailScreen({ job, onBack, onApply, onMessage, applied = fal
       </div>
 
       <div className="absolute bottom-0 left-0 right-0 px-6 py-4 border-t flex gap-3" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}>
-        {!isOwnJob && (
+        {!isOwnJob && !blocked && (
         <button
           onClick={onMessage}
           className="flex-1 py-3.5 rounded-xl border-2 cursor-pointer"

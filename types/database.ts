@@ -101,6 +101,27 @@ export type ContentReportRow = {
   created_at: string;
 };
 
+// 0020: kullanıcı engelleme. Kullanıcı yalnızca kendi engellerini görür (blocker_id = auth.uid()).
+export type UserBlockRow = {
+  blocker_id: string;
+  blocked_id: string;
+  created_at: string;
+};
+
+// my_block_relations(): gizlenecek kişiler; blocked_by_me = false ise karşı taraf seni engellemiştir.
+export type BlockRelationRow = {
+  user_id: string;
+  blocked_by_me: boolean;
+};
+
+export type BlockedUserRow = {
+  user_id: string;
+  name: string;
+  avatar: string | null;
+  account_type: AccountType | null;
+  blocked_at: string;
+};
+
 export type SearchHistoryRow = {
   id: number;
   user_id: string;
@@ -508,6 +529,13 @@ export type Database = {
         Update: Partial<Pick<ContentReportRow, "status" | "moderator_note">>;
         Relationships: [];
       };
+      user_blocks: {
+        Row: UserBlockRow;
+        // blocker_id veritabanında auth.uid() ile dolar.
+        Insert: Pick<UserBlockRow, "blocked_id">;
+        Update: never;
+        Relationships: [];
+      };
       messages: {
         Row: MessageRow;
         // sender_id veritabanında auth.uid() ile dolar.
@@ -542,6 +570,9 @@ export type Database = {
       // 0016: yalnızca çağıranın kendi hesabı için çalışır.
       account_deletion_status: { Args: Record<string, never>; Returns: AccountDeletionStatus };
       delete_my_account: { Args: Record<string, never>; Returns: undefined };
+      // 0020: yalnızca çağıranın engel ilişkileri.
+      my_block_relations: { Args: Record<string, never>; Returns: BlockRelationRow[] };
+      list_blocked_users: { Args: Record<string, never>; Returns: BlockedUserRow[] };
     };
   };
 };

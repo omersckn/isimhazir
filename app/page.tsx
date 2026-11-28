@@ -36,6 +36,7 @@ import { assignmentErrorMessage, completedAssignments, listMyAssignments, paidPa
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
 import { listMyGivenReviews, listReviewsFor, reviewErrorMessage, submitReview } from "@/lib/services/reviews";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { blockErrorMessage, isBlockedError, isHiddenUser, refreshBlocks, resetBlocks, useBlocks } from "@/lib/services/blocks";
 import { resizeImage } from "@/lib/utils";
 import { ModeratorPanelModal } from "@/components/admin/ModeratorPanelModal";
 import { EmployerDashboard } from "@/components/employer/EmployerDashboard";
@@ -53,6 +54,7 @@ import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { DeleteAccountSheet } from "@/components/settings/DeleteAccountSheet";
 import { LegalSheet } from "@/components/legal/LegalSheet";
 import { SupportCenterScreen } from "@/components/settings/SupportCenterScreen";
+import { BlockedUsersScreen } from "@/components/blocks/BlockedUsersList";
 import { Toast } from "@/components/ui/Toast";
 import { ApplicationsScreen } from "@/components/worker/ApplicationsScreen";
 import { ApplicationSuccessScreen } from "@/components/worker/ApplicationSuccessScreen";
@@ -143,6 +145,13 @@ export default function App() {
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
   const [showModeratorPanel, setShowModeratorPanel] = useState(false);
+
+  // Engellenen (veya seni engelleyen) kullanıcıların içeriği tüm listelerde anında gizlenir (0020).
+  const blocks = useBlocks();
+  const visibleJobs = blocks.hidden.size ? jobs.filter((j) => !isHiddenUser(blocks, j.ownerId)) : jobs;
+  const visibleConversations = blocks.hidden.size ? conversations.filter((c) => !isHiddenUser(blocks, c.otherId)) : conversations;
+  const visibleOffers = blocks.hidden.size ? offers.filter((o) => !isHiddenUser(blocks, o.job?.ownerId)) : offers;
+  const visibleReviews = blocks.hidden.size ? myReviews.filter((r) => !isHiddenUser(blocks, r.reviewerId)) : myReviews;
 
   const { skills, showcasedBadgeIds } = user;
   const isNewUser = skills.length === 0 && !user.bio.trim() && user.unlockedBadgeIds.length === 0;
@@ -320,6 +329,9 @@ export default function App() {
       refreshAssignments();
       refreshReviews(user.id);
       refreshSearchHistory(user.id);
+      refreshBlocks().catch(() => {
+        // Liste bir sonraki ekran geçişinde tekrar yüklenir.
+      });
     }
     // loadUserData / refreshConversations yalnızca ref, state ayarlayıcıları ve servisleri kullanır.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -433,6 +445,7 @@ export default function App() {
     setShowModeratorPanel(false);
     setShowDeleteAccount(false);
     setShowLegal(false);
+    resetBlocks();
     touchData();
     sessionEpoch.current += 1;
     setDataLoading(true);
@@ -461,7 +474,7 @@ export default function App() {
   }, [toast]);
 
   const unreadNotifCount = notifications.filter((n) => n.unread).length;
-  const unreadMessageCount = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadMessageCount = visibleConversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
   const toggleDarkMode = (val: boolean) => {
     setIsDarkMode(val);
@@ -616,7 +629,9 @@ export default function App() {
       if (sessionEpoch.current !== epoch) return;
       const code = (err as { code?: string } | null)?.code;
       showToast(
-        isSchemaOutdatedError(err)
+        isBlockedError(err)
+          ? blockErrorMessage(err, "Bu kullanıcıyla mesajlaşamazsın.")
+          : isSchemaOutdatedError(err)
           ? "Mesajlaşma için 0007 migration'ı gerekli"
           : code === "42501"
             ? "Bu ilan için mesaj gönderilemiyor"
@@ -957,6 +972,9 @@ export default function App() {
       refreshConversations(user.id);
       refreshOffers(user.id);
       refreshAssignments();
+      refreshBlocks().catch(() => {
+        // Eldeki liste kullanılır.
+      });
     }
     if (key === "home") setScreen("workerHome");
     if (key === "jobs") setScreen("applications");
@@ -977,6 +995,7 @@ export default function App() {
       language: "settingsLangNotif",
       notif: "settingsLangNotif",
       support: "settingsSupport",
+      blocked: "settingsBlocked",
     };
     if (key === "legal") setShowLegal(true);
     else if (map[key]) setScreen(map[key]);
@@ -1043,7 +1062,7 @@ export default function App() {
         {screen === "workerHome" && (
           <WorkerHomeScreen
             user={user}
-            jobs={jobs}
+            jobs={visibleJobs}
             loading={dataLoading}
             unreadCount={unreadNotifCount}
             messageCount={unreadMessageCount}
@@ -1070,6 +1089,10 @@ export default function App() {
             onBack={() => setScreen(jobBackScreen)}
             onApply={() => submitJobApplication(activeJob)}
             onMessage={() => messageEmployer(activeJob)}
+            onBlocked={() => {
+              setScreen(jobBackScreen);
+              showToast("Kullanıcı engellendi", okIcon);
+            }}
             applied={applications.some((a) => a.jobId === activeJob?.id)}
             isOwnJob={!!activeJob?.ownerId && activeJob.ownerId === user.id}
           />
@@ -1086,7 +1109,7 @@ export default function App() {
         )}
         {screen === "messages" && (
           <MessagesScreen
-            conversations={conversations}
+            conversations={visibleConversations}
             loading={conversationsLoading}
             error={conversationsError}
             onNavigate={navigate}
@@ -1120,7 +1143,7 @@ export default function App() {
         )}
         {screen === "applications" && (
           <ApplicationsScreen
-            jobs={jobs}
+            jobs={visibleJobs}
             applications={applications}
             unreadCount={unreadNotifCount}
             messageCount={unreadMessageCount}
@@ -1134,7 +1157,7 @@ export default function App() {
             onAddToCalendar={addToCalendar}
             tab={applicationsTab}
             onTabChange={setApplicationsTab}
-            offers={offers}
+            offers={visibleOffers}
             offersLoading={offersLoading}
             offersError={offersError}
             busyOfferIds={busyOfferIds}
@@ -1167,7 +1190,7 @@ export default function App() {
               setShowWallet(true);
             }}
             completedJobsCount={completedAssignments(assignments).length}
-            reviews={myReviews}
+            reviews={visibleReviews}
             reviewsLoading={myReviewsLoading}
             reviewsError={myReviewsError}
             showcasedBadgeIds={showcasedBadgeIds}
@@ -1214,6 +1237,9 @@ export default function App() {
         )}
         {screen === "settingsLangNotif" && <LanguageNotificationScreen onBack={() => setScreen("settings")} />}
         {screen === "settingsSupport" && <SupportCenterScreen onBack={() => setScreen("settings")} />}
+        {screen === "settingsBlocked" && (
+          <BlockedUsersScreen onBack={() => setScreen("settings")} onToast={(msg, ok) => showToast(msg, ok ? okIcon : errorIcon)} />
+        )}
 
         {showWallet && (
           <WalletModal

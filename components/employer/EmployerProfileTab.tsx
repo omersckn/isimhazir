@@ -1,13 +1,14 @@
 import type React from "react";
 import { useState } from "react";
-import { Building2, FileText, LogOut, MapPin, Navigation, Pencil, Star, Trash2 } from "lucide-react";
-import type { Business, UserProfile } from "@/types";
+import { Ban, Building2, CheckCircle2, ChevronRight, FileText, LogOut, MapPin, Navigation, Pencil, Star, Trash2, X } from "lucide-react";
+import type { Business, ShowToast, UserProfile } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { CATEGORIES } from "@/data/categories";
 import { RatingInline, ReviewList, useReviewsFor } from "@/components/reviews/ReviewList";
 import { formatRating, summarizeReviews } from "@/lib/services/reviews";
 import { CoverCarousel, GalleryLightbox } from "@/components/ui/PhotoGallery";
-import { EmptyState, PrimaryButton, cardStyle, font } from "@/components/employer/ui";
+import { BottomSheet, EmptyState, PrimaryButton, cardStyle, font } from "@/components/employer/ui";
+import { BlockedUsersList } from "@/components/blocks/BlockedUsersList";
 
 // İşletmenin kapak alanında gezilen fotoğrafları: kapak önce, ardından galeri (tekrarsız).
 export function businessPhotos(business: Business): string[] {
@@ -113,6 +114,7 @@ export function EmployerProfileTab({
   onLogout,
   onDeleteAccount,
   onOpenLegal,
+  showToast,
 }: {
   user: UserProfile;
   business: Business | null;
@@ -123,7 +125,9 @@ export function EmployerProfileTab({
   onLogout: () => void;
   onDeleteAccount: () => void;
   onOpenLegal: () => void;
+  showToast?: ShowToast;
 }) {
+  const [showBlocked, setShowBlocked] = useState(false);
   const [gallery, setGallery] = useState<{ photos: string[]; index: number } | null>(null);
   const { reviews, loading: reviewsLoading, error: reviewsError } = useReviewsFor(user.id, reviewsReloadKey);
   const summary = summarizeReviews(reviews);
@@ -185,6 +189,14 @@ export function EmployerProfileTab({
       </div>
 
       <div className="rounded-2xl border overflow-hidden" style={cardStyle}>
+        <button onClick={() => setShowBlocked(true)} className="w-full flex items-center gap-3 px-4 py-3.5 cursor-pointer border-b text-left" style={{ borderColor: COLORS.border }}>
+          <Ban size={16} color={COLORS.primary} />
+          <span className="flex-1">
+            <span className="block" style={font(600, 13)}>Engellenen Kullanıcılar</span>
+            <span className="block" style={font(400, 11, COLORS.muted)}>Engellediğin kişileri gör, engeli kaldır</span>
+          </span>
+          <ChevronRight size={16} color={COLORS.border} />
+        </button>
         <button onClick={onOpenLegal} className="w-full flex items-center gap-3 px-4 py-3.5 cursor-pointer border-b" style={{ borderColor: COLORS.border }}>
           <FileText size={16} color={COLORS.primary} />
           <span style={font(600, 13)}>Kullanım Koşulları ve Gizlilik</span>
@@ -203,6 +215,21 @@ export function EmployerProfileTab({
       </div>
 
       {gallery && <GalleryLightbox photos={gallery.photos} initialIndex={gallery.index} onClose={() => setGallery(null)} />}
+
+      {showBlocked && (
+        <BottomSheet
+          title="Engellenen Kullanıcılar"
+          subtitle="Engellediğin kişiler sana mesaj gönderemez, başvuru yapamaz ve davet alamaz"
+          onClose={() => setShowBlocked(false)}
+          height="80%"
+        >
+          <BlockedUsersList
+            onToast={(msg, ok) =>
+              showToast?.(msg, ok ? <CheckCircle2 size={14} color="#FFFFFF" /> : <X size={14} color="#FFFFFF" />)
+            }
+          />
+        </BottomSheet>
+      )}
     </div>
   );
 }

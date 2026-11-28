@@ -22,6 +22,7 @@ import { createJob, deleteJob, jobErrorMessage, listMyPostedJobs, removeJobImage
 import { listIncomingApplications, updateApplicationStatus } from "@/lib/services/applications";
 import { AlreadyInvitedError, invitationErrorMessage, listActiveWorkers, listSentInvitations, sendJobInvitation } from "@/lib/services/invitations";
 import { isSchemaOutdatedError } from "@/lib/services/errors";
+import { blockErrorMessage, isBlockedError, isHiddenUser, useBlocks } from "@/lib/services/blocks";
 import { getOrCreateConversation, listConversations, subscribeToMessages } from "@/lib/services/messages";
 import { businessErrorMessage, businessImageUrls, getBusinessByOwner, saveMyBusiness } from "@/lib/services/businesses";
 import { listMyGivenReviews, reviewErrorMessage, submitReview } from "@/lib/services/reviews";
@@ -190,6 +191,11 @@ export function EmployerDashboard({
   const errorIcon = <X size={14} color="#FFFFFF" />;
   const okIcon = <CheckCircle2 size={14} color="#FFFFFF" />;
 
+  // Engellenen (veya seni engelleyen) işçilerin kartları ve konuşmaları anında gizlenir (0020).
+  const blocks = useBlocks();
+  const visibleWorkers = blocks.hidden.size ? workers.filter((w) => !isHiddenUser(blocks, w.id)) : workers;
+  const visibleConversations = blocks.hidden.size ? conversations.filter((c) => !isHiddenUser(blocks, c.otherId)) : conversations;
+
   useEffect(() => {
     let cancelled = false;
     // Parçalar birbirinden bağımsız yüklenir; biri hata verirse diğerleri yine gösterilir.
@@ -329,7 +335,9 @@ export function EmployerDashboard({
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
       showToast(
-        isSchemaOutdatedError(err)
+        isBlockedError(err)
+          ? blockErrorMessage(err, `${worker.name} ile mesajlaşamazsın`)
+          : isSchemaOutdatedError(err)
           ? "Mesajlaşma için 0007 migration'ı gerekli"
           : code === "42501"
             ? `${worker.name} ile sohbet başlatılamıyor`
@@ -663,7 +671,7 @@ export function EmployerDashboard({
     ...applications.filter((a) => a.status === "approved").map((a) => a.jobId),
   ]);
   const pendingCount = applications.filter((a) => a.status !== "approved" && a.status !== "rejected").length;
-  const unreadMessageCount = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadMessageCount = visibleConversations.reduce((sum, c) => sum + c.unreadCount, 0);
   const unreadNotificationCount = notifications.filter((n) => n.unread).length;
   const activeJobs = jobs.filter((j) => j.isActive);
   const { title, subtitle } = TAB_TITLES[tab];
@@ -778,7 +786,7 @@ export function EmployerDashboard({
         )}
         {tab === "workers" && (
           <WorkersTab
-            workers={workers}
+            workers={visibleWorkers}
             loading={workersLoading || loading}
             activeJobs={activeJobs}
             invitations={invitations}
@@ -787,7 +795,7 @@ export function EmployerDashboard({
           />
         )}
         {tab === "messages" && (
-          <MessagesTab conversations={conversations} loading={conversationsLoading} error={conversationsError} onOpen={setActiveChat} />
+          <MessagesTab conversations={visibleConversations} loading={conversationsLoading} error={conversationsError} onOpen={setActiveChat} />
         )}
         {tab === "profile" && (
           <EmployerProfileTab
@@ -800,6 +808,7 @@ export function EmployerDashboard({
             onLogout={onLogout}
             onDeleteAccount={onDeleteAccount}
             onOpenLegal={() => setShowLegal(true)}
+            showToast={showToast}
           />
         )}
       </div>

@@ -85,7 +85,7 @@ const TERMS: LegalDoc = {
       heading: "6. İçerik Kuralları, Şikayet ve Moderasyon",
       body: [
         "İlan, profil, mesaj, fotoğraf ve değerlendirmelerde hakaret, taciz, nefret söylemi, müstehcenlik, dolandırıcılık, kişisel verilerin izinsiz paylaşımı ve hukuka aykırı içeriğe sıfır tolerans uygulanır.",
-        "Platform, kurallara aykırı içeriği bildirim almaksızın kaldırabilir, ilgili hesabı geçici olarak kısıtlayabilir veya kapatabilir. Kullanıcılar uygunsuz içeriği şikayet edebilir ve diğer kullanıcıları engelleyebilir; şikayetler en geç 24 saat içinde incelenir. [Şikayet/engelleme özellikleri geliştirme aşamasındadır.]",
+        "Platform, kurallara aykırı içeriği bildirim almaksızın kaldırabilir, ilgili hesabı geçici olarak kısıtlayabilir veya kapatabilir. Kullanıcılar uygunsuz içeriği şikayet edebilir ve diğer kullanıcıları engelleyebilir; şikayetler en geç 24 saat içinde incelenir.",
       ],
     },
     {

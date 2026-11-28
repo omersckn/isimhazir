@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Briefcase, Calendar, Check, CheckCheck, ChevronDown, ChevronUp, Clock, MapPin, Send, Users } from "lucide-react";
+import { ArrowLeft, Ban, Briefcase, Calendar, Check, CheckCheck, ChevronDown, ChevronUp, Clock, Lock, MapPin, Send, Users } from "lucide-react";
 import type { ChatMessage, Conversation, Job } from "@/types";
 import { COLORS } from "@/lib/theme";
 import { getJob } from "@/lib/services/jobs";
@@ -7,6 +7,8 @@ import { MAX_MESSAGE_LENGTH, listMessages, markConversationRead, sendMessage, su
 import { Avatar } from "@/components/ui/Avatar";
 import { StatusBar } from "@/components/ui/StatusBar";
 import { ReportButton } from "@/components/reports/ReportSheet";
+import { BlockUserButton } from "@/components/blocks/BlockUserButton";
+import { BlockError, isBlockedError, refreshBlocks, unblockUser, useBlocks } from "@/lib/services/blocks";
 
 // Realtime kapalıysa yedek yenileme aralığı.
 const POLL_MS = 10000;
@@ -60,6 +62,22 @@ export function ChatDetailScreen({
 
   const conversationId = conversation.id;
   const isWorker = userId === conversation.workerId;
+  // Engel aktifken (herhangi bir yönde) mesaj yazılamaz; veritabanı da reddeder (0020).
+  const blocks = useBlocks();
+  const blockedByMe = blocks.mine.has(conversation.otherId);
+  const blocked = blocks.hidden.has(conversation.otherId);
+  const [unblocking, setUnblocking] = useState(false);
+  const unblock = async () => {
+    if (unblocking) return;
+    setUnblocking(true);
+    try {
+      await unblockUser(conversation.otherId);
+    } catch (err) {
+      callbacks.current.onError?.(err instanceof BlockError ? err.message : "Engel kaldırılamadı");
+    } finally {
+      setUnblocking(false);
+    }
+  };
   // Sohbetin bağlı olduğu ilanın özeti (RLS: görünmüyorsa gösterilmez).
   const [job, setJob] = useState<{ id: number; value: Job | null } | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(true);
@@ -119,7 +137,7 @@ export function ChatDetailScreen({
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!text || sending || blocked) return;
     version.current += 1;
     // Arayüzü hemen güncelle; gönderilemezse geri al ve taslağı geri koy.
     const tempId = -Date.now();
@@ -132,11 +150,17 @@ export function ChatDetailScreen({
       version.current += 1;
       setMessages((prev) => [...prev.filter((m) => m.id !== tempId && m.id !== saved.id), saved]);
       callbacks.current.onChanged?.();
-    } catch {
+    } catch (err) {
       version.current += 1;
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setDraft((d) => d || text);
-      callbacks.current.onError?.("Mesaj gönderilemedi");
+      if (isBlockedError(err)) {
+        // Karşı taraf engellemiş olabilir: yazma kutusu kilitlensin.
+        refreshBlocks().catch(() => {});
+        callbacks.current.onError?.("Bu kullanıcıyla artık mesajlaşamazsın");
+      } else {
+        callbacks.current.onError?.("Mesaj gönderilemedi");
+      }
     } finally {
       setSending(false);
     }
@@ -167,6 +191,12 @@ export function ChatDetailScreen({
             ownerId={conversation.otherId}
             subject={conversation.displayName}
             variant="icon"
+          />
+          <BlockUserButton
+            userId={conversation.otherId}
+            name={conversation.displayName}
+            variant="icon"
+            onError={(msg) => callbacks.current.onError?.(msg)}
           />
         </div>
       </div>
@@ -273,8 +303,31 @@ export function ChatDetailScreen({
         <div ref={endRef} />
       </div>
 
+      {blocked && (
+        <div
+          role="status"
+          className="flex-shrink-0 px-4 py-3 border-t flex items-center gap-2.5"
+          style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}
+        >
+          {blockedByMe ? <Ban size={16} color="#EF4444" className="flex-shrink-0" /> : <Lock size={16} color={COLORS.textLight} className="flex-shrink-0" />}
+          <span className="flex-1 min-w-0" style={{ fontFamily: "Poppins", fontSize: 12, color: COLORS.muted, lineHeight: 1.5 }}>
+            {blockedByMe ? `${conversation.displayName} adlı kullanıcıyı engelledin. Mesaj gönderemezsiniz.` : "Bu sohbete artık mesaj gönderilemiyor."}
+          </span>
+          {blockedByMe && (
+            <button
+              onClick={unblock}
+              disabled={unblocking}
+              className="px-3 py-1.5 rounded-full border cursor-pointer disabled:cursor-not-allowed flex-shrink-0"
+              style={{ background: COLORS.white, borderColor: COLORS.border, fontFamily: "Poppins", fontWeight: 600, fontSize: 11, color: COLORS.primary, opacity: unblocking ? 0.6 : 1 }}
+            >
+              {unblocking ? "…" : "Engeli Kaldır"}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Hızlı yanıtlar: taslağa eklenir, gönderilmeden düzenlenebilir. */}
-      {!draft && (
+      {!draft && !blocked && (
         <div className="flex-shrink-0 overflow-x-auto no-scrollbar border-t" style={{ background: COLORS.white, borderColor: COLORS.border }}>
           <div className="flex gap-1.5 px-3 pt-2.5" style={{ width: "max-content" }}>
             {(isWorker ? WORKER_REPLIES : EMPLOYER_REPLIES).map((text) => (
@@ -291,6 +344,7 @@ export function ChatDetailScreen({
         </div>
       )}
 
+      {!blocked && (
       <div className="flex-shrink-0 px-3 py-3 flex items-center gap-2 border-t" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))", background: COLORS.white, borderColor: COLORS.border }}>
         <input
           value={draft}
@@ -311,6 +365,7 @@ export function ChatDetailScreen({
           <Send size={16} color="#FFFFFF" />
         </button>
       </div>
+      )}
     </div>
   );
 }
